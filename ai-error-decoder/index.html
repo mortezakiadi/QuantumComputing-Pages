@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Error Decoder: learned error correction for quantum computers</title>
+<style>
+  :root { --navy:#0b1f3a; --red:#d7263d; --teal:#1b998b; --blue:#2e86ab; --amber:#f18f01; --ink:#1d2433; --mute:#5b6473; --bg:#f6f8fb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif; color:var(--ink); background:#fff; line-height:1.55; }
+  header { background:var(--navy); color:#fff; padding:64px 24px 56px; }
+  .wrap { max-width:1080px; margin:0 auto; padding:0 24px; }
+  header h1 { font-size:44px; margin:0 0 12px; letter-spacing:-0.5px; }
+  header p.lead { font-size:21px; color:#ffc75f; margin:0 0 22px; max-width:780px; }
+  header p { color:#cfd8e3; max-width:760px; font-size:17px; }
+  .pills { display:flex; gap:10px; flex-wrap:wrap; margin-top:22px; }
+  .pill { background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.25); padding:6px 12px; border-radius:999px; font-size:14px; }
+  section { padding:56px 0; border-bottom:1px solid #e7ebf1; }
+  section.alt { background:var(--bg); }
+  h2 { font-size:30px; margin:0 0 10px; color:var(--navy); }
+  h3 { margin:0 0 6px; color:var(--navy); }
+  .sub { color:var(--mute); font-size:17px; max-width:820px; margin:0 0 28px; }
+  .grid3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:18px; }
+  .card { background:#fff; border:1px solid #e3e8ef; border-radius:14px; padding:20px; }
+  .card .big { font-size:34px; font-weight:700; color:var(--red); }
+  .card .lbl { color:var(--mute); font-size:14px; }
+  /* pipeline */
+  .pipe { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; position:relative; }
+  .step { background:#fff; border:1px solid #e3e8ef; border-radius:14px; padding:18px; position:relative; opacity:0.45; transition:all .4s; }
+  .step.on { opacity:1; border-color:var(--red); box-shadow:0 6px 20px rgba(215,38,61,0.12); transform:translateY(-3px); }
+  .step .n { width:30px; height:30px; border-radius:50%; background:var(--navy); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; margin-bottom:10px; }
+  .step.on .n { background:var(--red); }
+  @media (max-width:800px){ .pipe{grid-template-columns:1fr 1fr;} }
+  /* demo */
+  .demo { display:grid; grid-template-columns: 430px 1fr; gap:26px; align-items:start; }
+  @media (max-width:900px){ .demo{grid-template-columns:1fr;} }
+  .board { background:#fff; border:1px solid #e3e8ef; border-radius:14px; padding:14px; }
+  .controls { display:flex; gap:8px; flex-wrap:wrap; margin:12px 0; align-items:center; }
+  button, select { font:inherit; font-size:15px; border-radius:10px; border:1px solid #cfd6e0; background:#fff; padding:8px 14px; cursor:pointer; }
+  button.primary { background:var(--red); color:#fff; border-color:var(--red); }
+  button:disabled { opacity:0.4; cursor:default; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+  .tab { padding:8px 14px; border-radius:999px; border:1px solid #cfd6e0; background:#fff; cursor:pointer; font-size:14px; }
+  .tab.on { background:var(--navy); color:#fff; border-color:var(--navy); }
+  .roundbar { display:flex; gap:6px; }
+  .rdot { flex:1; height:8px; border-radius:4px; background:#e3e8ef; }
+  .rdot.on { background:var(--red); }
+  .verdict { display:grid; grid-template-columns:1fr; gap:10px; margin-top:6px; }
+  .vrow { display:flex; justify-content:space-between; align-items:center; border:1px solid #e3e8ef; border-radius:12px; padding:12px 14px; background:#fff; opacity:0.35; transition:opacity .4s; }
+  .vrow.show { opacity:1; }
+  .tag { font-weight:700; padding:3px 10px; border-radius:999px; font-size:13px; }
+  .ok { background:#e3f6ef; color:#0f7a55; }
+  .bad { background:#fde6e9; color:#b01a2f; }
+  .legend { display:flex; gap:16px; flex-wrap:wrap; font-size:13px; color:var(--mute); margin-top:8px; }
+  .legend span { display:inline-flex; align-items:center; gap:6px; }
+  .sw { width:14px; height:14px; display:inline-block; border-radius:3px; }
+  .note { font-size:14px; color:var(--mute); }
+  .narr { background:#fff8e6; border:1px solid #ffe2a3; border-radius:12px; padding:12px 14px; font-size:15px; min-height:66px; }
+  /* explorer */
+  .explorer { display:grid; grid-template-columns: 300px 1fr; gap:26px; }
+  @media (max-width:900px){ .explorer{grid-template-columns:1fr;} }
+  input[type=range] { width:100%; }
+  .bars .b { margin:10px 0; }
+  .bars .track { background:#eef1f6; border-radius:8px; height:26px; position:relative; overflow:hidden; }
+  .bars .fill { height:100%; border-radius:8px; transition:width .45s; }
+  .bars .val { position:absolute; right:8px; top:3px; font-size:13px; font-weight:600; }
+  .headline { font-size:22px; font-weight:700; color:var(--navy); margin:6px 0 4px; }
+  table { border-collapse:collapse; width:100%; font-size:15px; background:#fff; }
+  th, td { padding:10px 12px; border-bottom:1px solid #e7ebf1; text-align:left; }
+  th { color:var(--mute); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.4px; }
+  .win { color:#0f7a55; font-weight:700; } .lose { color:#b01a2f; font-weight:700; }
+  .speedrow { display:grid; grid-template-columns: 210px 1fr 90px; gap:12px; align-items:center; margin:10px 0; font-size:14px; }
+  .speedtrack { height:22px; background:#eef1f6; border-radius:6px; position:relative; }
+  .speedfill { height:100%; border-radius:6px; }
+  .goal { position:absolute; top:-6px; bottom:-6px; width:2px; background:var(--navy); }
+  .who .card h3 { font-size:18px; }
+  footer { padding:36px 0 60px; color:var(--mute); font-size:14px; }
+  .k { font-weight:600; color:var(--navy); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>AI Error Decoder</h1>
+    <p class="lead">A trained AI model that reads a quantum computer's error signals and works out what went wrong, more accurately than the standard decoder where the noise is messy.</p>
+    <p>Quantum computers make errors constantly. Error correction spreads one reliable "logical" qubit over many physical qubits and checks them every few microseconds. Something must then interpret those checks in real time. That something is the decoder, and its accuracy decides how many physical qubits each reliable qubit costs. We build that decoder, tuned to each customer's own hardware, and license it.</p>
+    <div class="pills">
+      <span class="pill">Tested on simulated codes at distance 3, 5 and 7</span>
+      <span class="pill">Tested on real Google Quantum AI chip data</span>
+      <span class="pill">Benchmarked on an NVIDIA T4 GPU</span>
+    </div>
+  </div>
+</header>
+
+<!-- ============================================================= -->
+<section>
+  <div class="wrap">
+    <h2>How it works</h2>
+    <p class="sub">Every few microseconds the quantum chip runs a round of checks. The decoder turns the pattern of failed checks into one decision: did the stored information get flipped, and does it need correcting?</p>
+    <div class="pipe" id="pipe">
+      <div class="step"><div class="n">1</div><h3>Chip runs checks</h3><div class="note">Helper qubits measure whether neighbouring data qubits still agree. This repeats every round.</div></div>
+      <div class="step"><div class="n">2</div><h3>Alarms light up</h3><div class="note">A check that changes from one round to the next is an alarm. Errors leave a trail of alarms in space and time.</div></div>
+      <div class="step"><div class="n">3</div><h3>Decoder reads the pattern</h3><div class="note">Our model looks at every alarm at once and judges which error story best explains them, using what it learned about this specific chip.</div></div>
+      <div class="step"><div class="n">4</div><h3>Correction</h3><div class="note">It outputs "flipped" or "not flipped". A wrong answer is a logical error, which is what customers pay to avoid.</div></div>
+    </div>
+    <div class="grid3" style="margin-top:26px">
+      <div class="card"><h3>Learns the real chip</h3><div class="note">It trains first on a simulation of the customer's circuit, then on the customer's own recorded runs, so it picks up quirks no hand-written model captures.</div></div>
+      <div class="card"><h3>Ships as a standard model file</h3><div class="note">The delivered model runs on ordinary GPU inference software, with no research code to maintain on the customer's side.</div></div>
+      <div class="card"><h3>Retrains when the chip changes</h3><div class="note">After a recalibration, new runs go back through training and an updated model replaces the old one.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================= -->
+<section class="alt" id="demo-sec">
+  <div class="wrap">
+    <h2>Demo: watch a decode happen</h2>
+    <p class="sub">These are real simulated runs of a small error-corrected qubit (a distance-3 surface code, 9 data qubits). Each example was decoded by our model and by PyMatching, the standard open-source decoder. Step through the rounds, then reveal both answers. We show cases where each decoder wins, because both happen.</p>
+    <div class="tabs" id="tabs"></div>
+    <div class="demo">
+      <div class="board">
+        <svg id="svg" viewBox="-1.2 -1.2 8.4 8.4" width="100%"></svg>
+        <div class="roundbar" id="roundbar"></div>
+        <div class="legend">
+          <span><i class="sw" style="background:#cfd8e3;border-radius:50%"></i>data qubit</span>
+          <span><i class="sw" style="background:#dbe9f6"></i>check (X type)</span>
+          <span><i class="sw" style="background:#f4e3d0"></i>check (Z type)</span>
+          <span><i class="sw" style="background:var(--red)"></i>alarm this round</span>
+          <span id="lg-lost" style="display:none"><i class="sw" style="border:2px dashed var(--amber);border-radius:50%"></i>atom lost and replaced</span>
+        </div>
+      </div>
+      <div>
+        <div class="narr" id="narr"></div>
+        <div class="controls">
+          <button id="prev">&larr; Round</button>
+          <button id="next" class="primary">Next round &rarr;</button>
+          <button id="play">Play all</button>
+          <button id="reveal">Reveal decoders' answers</button>
+        </div>
+        <div class="verdict">
+          <div class="vrow" id="v-actual"><span>What actually happened</span><span id="t-actual"></span></div>
+          <div class="vrow" id="v-ours"><span><b>AI Error Decoder</b> says</span><span id="t-ours"></span></div>
+          <div class="vrow" id="v-pm"><span>PyMatching (standard) says</span><span id="t-pm"></span></div>
+          <div class="vrow" id="v-pme" style="display:none"><span>PyMatching using the loss signals</span><span id="t-pme"></span></div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <div class="headline" id="tally-h"></div>
+          <div class="note" id="tally"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================= -->
+<section>
+  <div class="wrap">
+    <h2>Explore the results</h2>
+    <p class="sub">Pick a type of hardware noise and a code size, then move the slider to change how noisy the physical qubits are. The bars show how many of one million runs each decoder gets wrong. Fewer is better. Every figure comes from 200,000 simulated test runs per setting.</p>
+    <div class="explorer">
+      <div>
+        <div class="note k">Noise type</div>
+        <select id="fam" style="width:100%;margin:6px 0 14px"></select>
+        <div class="note k">Code size</div>
+        <div class="tabs" id="dists" style="margin-top:6px"></div>
+        <div class="note k" style="margin-top:6px">Physical error rate: <span id="pval"></span></div>
+        <input type="range" id="pslider" min="0" max="5" step="1" value="1">
+        <p class="note" id="famnote"></p>
+      </div>
+      <div>
+        <div class="headline" id="exp-h"></div>
+        <div class="note" id="exp-s"></div>
+        <div class="bars" id="bars"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================= -->
+<section class="alt">
+  <div class="wrap">
+    <h2>On a real quantum chip</h2>
+    <p class="sub">Google Quantum AI has published recorded runs from its Sycamore and Willow chips. We trained on half of each recording and scored on the other half, which the model never saw. The figures below are the share of runs decoded wrongly.</p>
+    <table id="gtable"><thead><tr><th>Chip and experiment</th><th>AI Error Decoder</th><th>PyMatching</th><th>Google's correlated matching</th><th>Verdict</th></tr></thead><tbody></tbody></table>
+    <p class="note" style="margin-top:12px">Short experiments are already competitive. Longer experiments are the current gap: the present model reads a run's whole history at once and loses accuracy beyond a few rounds. A round-by-round model is the next milestone.</p>
+  </div>
+</section>
+
+<!-- ============================================================= -->
+<section>
+  <div class="wrap">
+    <h2>How fast it is</h2>
+    <p class="sub">A superconducting chip runs a round of checks about every microsecond (1.1 µs on Google Willow, per Google's 2024 Nature paper). A decoder must keep up. Bars show decoding time per round when many runs are processed together on one GPU; the dark line is the 1 µs goal.</p>
+    <div id="speed"></div>
+    <p class="note">Batched throughput already beats the goal for the two smaller codes. Answering one run at a time, as a live chip needs, is still 32 to 63 times too slow on this GPU. Closing that gap means a round-by-round model on dedicated chips (FPGA), which is on the roadmap.</p>
+  </div>
+</section>
+
+<!-- ============================================================= -->
+<section class="alt who">
+  <div class="wrap">
+    <h2>Who it is for, and why it is useful</h2>
+    <p class="sub">The customer is a company building quantum hardware. A better decoder gets the same reliability from fewer physical qubits, or more reliability from the same chip, with no change to the hardware.</p>
+    <div class="grid3">
+      <div class="card"><h3>Neutral-atom companies</h3><div class="note">Atoms get lost from their traps mid-computation. The standard decoder handles this poorly. In our tests the AI decoder made up to <b>7.5× fewer errors</b> than standard matching on this kind of noise.</div></div>
+      <div class="card"><h3>Teams moving to colour codes</h3><div class="note">Colour codes are an alternative to the surface code and are harder to decode, because each error trips three checks. Against the leading matching-based colour-code decoder, ours made up to <b>1.8× fewer errors</b>.</div></div>
+      <div class="card"><h3>Superconducting chip makers</h3><div class="note">Real chip noise never quite matches the simple models standard decoders assume. A per-chip model fine-tuned on recorded runs learns the difference. It already beats PyMatching on small codes and on short real-chip runs.</div></div>
+      <div class="card"><h3>Companies without an ML decoding team</h3><div class="note">Google has DeepMind for this. Most hardware companies do not. We supply the trained model and the retraining service, so they need no in-house ML group.</div></div>
+      <div class="card"><h3>What a customer receives</h3><div class="note">A decoder model per chip and code, a report of its accuracy and speed against standard decoders on their own data, and retraining after each recalibration.</div></div>
+      <div class="card"><h3>How it is sold</h3><div class="note">An annual licence per quantum processor, plus a retraining service. Pricing will be set with the first design partners.</div></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Where it stands today</h2>
+    <div class="grid3">
+      <div class="card"><div class="big">Wins</div><div class="note">Atom loss, colour codes, and the standard surface code at sizes 3 and 5, against PyMatching.</div></div>
+      <div class="card"><div class="big" style="color:var(--amber)">Close</div><div class="note">Short runs on real Google chips: ahead of PyMatching, level with Google's correlated matching at size 3.</div></div>
+      <div class="card"><div class="big" style="color:var(--mute)">Not yet</div><div class="note">Size 7, long real-chip runs, biased noise, and one-run-at-a-time speed. Each has a concrete plan on the roadmap.</div></div>
+    </div>
+  </div>
+</section>
+
+<footer><div class="wrap">Prototype results, December 2026. Simulations with Stim; standard decoders are PyMatching, PyMatching with correlations, PyMatching with atom-loss signals, and Chromobius for colour codes. Real-chip data: Google Quantum AI public datasets (Zenodo 6804040 and 13273331). Speed measured on an AWS g4dn.xlarge (NVIDIA T4).</div></footer>
+
+<script src="demo_data.js"></script>
+<script>
+(function () {
+  const D = window.DEMO;
+  const $ = (id) => document.getElementById(id);
+  const fmtPct = (x) => (x * 100).toFixed(x < 0.01 ? 2 : 1) + "%";
+
+  /* ---------- pipeline animation ---------- */
+  const steps = document.querySelectorAll("#pipe .step");
+  let si = 0;
+  setInterval(() => { steps.forEach((s, i) => s.classList.toggle("on", i === si)); si = (si + 1) % steps.length; }, 1600);
+
+  /* ---------- decode demo ---------- */
+  const examples = [];
+  D.demos.forEach((dm) => dm.shots.forEach((s, k) => examples.push({ dm, s, k })));
+  const title = (e) => {
+    const fam = e.dm.family === "erasure" ? "Atom loss" : "Standard noise";
+    const who = e.s.kind === "ours_right" ? "AI decoder right" : "PyMatching right";
+    return `${fam} ${e.k % 2 + 1}: ${who}`;
+  };
+  let cur = 0, round = -1, revealed = false, timer = null;
+  const tabs = $("tabs");
+  examples.forEach((e, i) => {
+    const b = document.createElement("div");
+    b.className = "tab"; b.textContent = title(e);
+    b.onclick = () => select(i); tabs.appendChild(b);
+  });
+
+  function select(i) {
+    cur = i; round = -1; revealed = false; if (timer) { clearInterval(timer); timer = null; }
+    [...tabs.children].forEach((t, j) => t.classList.toggle("on", j === i));
+    const e = examples[i];
+    $("lg-lost").style.display = e.dm.family === "erasure" ? "" : "none";
+    $("v-pme").style.display = e.dm.family === "erasure" ? "" : "none";
+    const rb = $("roundbar"); rb.innerHTML = "";
+    for (let r = 0; r <= e.dm.rounds; r++) { const d = document.createElement("div"); d.className = "rdot"; rb.appendChild(d); }
+    const c = e.dm.counts;
+    $("tally-h").textContent = `Across all ${c.shots.toLocaleString()} runs of this setup`;
+    $("tally").innerHTML = `AI decoder wrong on <b>${c.transformer_wrong.toLocaleString()}</b>, PyMatching wrong on <b>${c.pymatching_wrong.toLocaleString()}</b> (both wrong on ${c.both_wrong.toLocaleString()}). ` +
+      `That is <b>${((1 - c.transformer_wrong / c.pymatching_wrong) * 100).toFixed(0)}% fewer</b> logical errors. The examples above are single runs from this set.`;
+    draw(); verdict();
+  }
+
+  function stabType(dm) {
+    // checks measured in round 0 are the Z-type checks for this memory experiment
+    const z = new Set();
+    dm.detectors.forEach((d) => { if (d[2] === 0 && d[3] === 0) z.add(d[0] + "," + d[1]); });
+    return z;
+  }
+
+  function draw() {
+    const e = examples[cur], dm = e.dm, svg = $("svg");
+    const z = stabType(dm);
+    const fired = new Set(e.s.events);
+    let html = "";
+    const stabs = {};
+    dm.detectors.forEach((d, i) => { if (i < dm.num_syndrome) stabs[d[0] + "," + d[1]] = [d[0], d[1]]; });
+    // plaquettes: draw a diamond around each check position
+    Object.values(stabs).forEach(([x, y]) => {
+      const key = x + "," + y;
+      const isZ = z.has(key);
+      let on = false, seen = false;
+      dm.detectors.forEach((d, i) => {
+        if (i >= dm.num_syndrome || d[0] !== x || d[1] !== y) return;
+        if (d[2] === round && fired.has(i)) on = true;
+        if (d[2] <= round && fired.has(i)) seen = true;
+      });
+      const fill = on ? "#d7263d" : (isZ ? "#f4e3d0" : "#dbe9f6");
+      const stroke = seen && !on ? "#d7263d" : "#ffffff";
+      // edge checks only touch two data qubits: keep the half of the diamond outside the data square
+      const xs = dm.data.map((q) => q[0]), ys = dm.data.map((q) => q[1]);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      let clip = "";
+      if (y < y0) clip = `<clipPath id="c${x}_${y}"><rect x="-5" y="-5" width="20" height="${y0 + 5}"/></clipPath>`;
+      else if (y > y1) clip = `<clipPath id="c${x}_${y}"><rect x="-5" y="${y1}" width="20" height="20"/></clipPath>`;
+      else if (x < x0) clip = `<clipPath id="c${x}_${y}"><rect x="-5" y="-5" width="${x0 + 5}" height="20"/></clipPath>`;
+      else if (x > x1) clip = `<clipPath id="c${x}_${y}"><rect x="${x1}" y="-5" width="20" height="20"/></clipPath>`;
+      const cp = clip ? ` clip-path="url(#c${x}_${y})"` : "";
+      html += clip + `<g${cp}><rect x="${x - 0.95}" y="${y - 0.95}" width="1.9" height="1.9" rx="0.15" transform="rotate(45 ${x} ${y})" fill="${fill}" stroke="${stroke}" stroke-width="0.07" opacity="0.92"/></g>`;
+    });
+    dm.data.forEach(([x, y]) => { html += `<circle cx="${x}" cy="${y}" r="0.42" fill="#cfd8e3" stroke="#0b1f3a" stroke-width="0.05"/>`; });
+    // atom loss heralds
+    dm.detectors.forEach((d, i) => {
+      if (i < dm.num_syndrome || !fired.has(i) || d[2] > round) return;
+      const now = d[2] === round;
+      html += `<circle cx="${d[0]}" cy="${d[1]}" r="0.6" fill="none" stroke="#f18f01" stroke-width="${now ? 0.12 : 0.06}" stroke-dasharray="0.18 0.12" opacity="${now ? 1 : 0.5}"/>`;
+    });
+    svg.innerHTML = html;
+    [...$("roundbar").children].forEach((d, r) => d.classList.toggle("on", r <= round));
+    narrate();
+    $("prev").disabled = round < 0;
+    $("next").disabled = round >= dm.rounds;
+  }
+
+  function countAt(dm, ev, r) {
+    let a = 0, l = 0;
+    ev.forEach((i) => { const d = dm.detectors[i]; if (d[2] !== r) return; if (i < dm.num_syndrome) a++; else l++; });
+    return [a, l];
+  }
+
+  function narrate() {
+    const e = examples[cur], dm = e.dm;
+    let t;
+    if (round < 0) {
+      t = `A logical qubit stored in 9 data qubits (grey circles), watched by 8 checks (diamonds). It is checked for ${dm.rounds} rounds, then the data qubits are read out. Press <b>Next round</b>.`;
+    } else {
+      const [a, l] = countAt(dm, e.s.events, round);
+      const last = round === dm.rounds;
+      t = last ? `<b>Final readout.</b> ` : `<b>Round ${round + 1} of ${dm.rounds}.</b> `;
+      t += a ? `${a} alarm${a > 1 ? "s" : ""} fired (red). ` : "No alarms this round. ";
+      if (l) t += `${l} atom${l > 1 ? "s were" : " was"} lost and replaced (orange ring). The replacement starts in a random state. `;
+      t += last ? "All the evidence is in. Did the stored bit flip? Reveal the answers." : "Red outlines mark checks that alarmed in earlier rounds.";
+    }
+    $("narr").innerHTML = t;
+  }
+
+  function verdict() {
+    const e = examples[cur], s = e.s;
+    const lab = (v) => (v ? "Flipped" : "Not flipped");
+    const tag = (v) => `<span class="tag ${v === s.actual ? "ok" : "bad"}">${lab(v)} ${v === s.actual ? "✓ correct" : "✗ wrong"}</span>`;
+    $("t-actual").innerHTML = `<span class="tag" style="background:#e8edf4">${lab(s.actual)}</span>`;
+    $("t-ours").innerHTML = tag(s.transformer);
+    $("t-pm").innerHTML = tag(s.pymatching);
+    if (s.pymatching_erasure !== undefined) $("t-pme").innerHTML = tag(s.pymatching_erasure);
+    if (!revealed) ["t-actual", "t-ours", "t-pm", "t-pme"].forEach((id) => { $(id).innerHTML = '<span class="tag" style="background:#eef1f6;color:#8a94a6">?</span>'; });
+    ["v-actual", "v-ours", "v-pm", "v-pme"].forEach((id) => $(id).classList.toggle("show", revealed));
+  }
+
+  $("next").onclick = () => { round = Math.min(round + 1, examples[cur].dm.rounds); draw(); };
+  $("prev").onclick = () => { round = Math.max(round - 1, -1); draw(); };
+  $("reveal").onclick = () => { round = examples[cur].dm.rounds; revealed = true; draw(); verdict(); };
+  $("play").onclick = () => {
+    if (timer) clearInterval(timer);
+    round = -1; revealed = false; verdict(); draw();
+    timer = setInterval(() => {
+      if (round >= examples[cur].dm.rounds) { clearInterval(timer); timer = null; revealed = true; verdict(); return; }
+      round++; draw();
+    }, 1100);
+  };
+  select(0);
+
+  /* ---------- results explorer ---------- */
+  const FAM = {
+    surface: { name: "Standard noise (superconducting-style)", base: ["pymatching", "pymatching_corr"], note: "Every gate, measurement and idle step has the same small chance of a random error." },
+    erasure: { name: "Atom loss (neutral atoms)", base: ["pymatching", "pymatching_erasure"], note: "Each data atom can be lost and replaced every round, and the hardware reports which atom was lost. The slider is the loss probability per atom per round." },
+    color: { name: "Colour code", base: ["chromobius"], note: "A different code layout where each error trips three checks, which matching-based decoders handle less well." },
+    biased: { name: "Biased noise", base: ["pymatching", "pymatching_corr"], note: "One type of error is 10 times more common than the others. Our model does not beat matching here yet." },
+  };
+  const DEC = {
+    transformer: ["AI Error Decoder", "#d7263d"], pymatching: ["PyMatching (standard)", "#1b998b"],
+    pymatching_corr: ["PyMatching with correlations", "#2e86ab"], pymatching_erasure: ["PyMatching using loss signals", "#f18f01"],
+    chromobius: ["Chromobius (standard colour-code decoder)", "#1b998b"],
+  };
+  let fam = "erasure", dist = 5;
+  const famSel = $("fam");
+  Object.entries(FAM).forEach(([k, v]) => { const o = document.createElement("option"); o.value = k; o.textContent = v.name; famSel.appendChild(o); });
+  famSel.value = fam;
+  famSel.onchange = () => { fam = famSel.value; buildDists(); render(); };
+
+  function buildDists() {
+    const rows = D.results[fam];
+    const ds = [...new Set(rows.map((r) => r.d))].sort();
+    if (!ds.includes(dist)) dist = ds[ds.length - 1];
+    const el = $("dists"); el.innerHTML = "";
+    ds.forEach((d) => {
+      const t = document.createElement("div");
+      t.className = "tab" + (d === dist ? " on" : "");
+      t.textContent = `Size ${d} (${d * d} data qubits)`;
+      t.onclick = () => { dist = d; buildDists(); render(); };
+      el.appendChild(t);
+    });
+    $("famnote").textContent = FAM[fam].note;
+  }
+
+  function render() {
+    const rows = D.results[fam].filter((r) => r.d === dist);
+    const ps = [...new Set(rows.map((r) => r.p))].sort((a, b) => a - b);
+    const sl = $("pslider"); sl.max = ps.length - 1;
+    const p = ps[Math.min(+sl.value, ps.length - 1)];
+    $("pval").textContent = fmtPct(p);
+    const at = Object.fromEntries(rows.filter((r) => r.p === p).map((r) => [r.decoder, r]));
+    const show = ["transformer", ...FAM[fam].base].filter((k) => at[k]);
+    const mx = Math.max(...show.map((k) => at[k].ler));
+    const bars = $("bars"); bars.innerHTML = "";
+    show.forEach((k) => {
+      const v = at[k].ler * 1e6;
+      const b = document.createElement("div"); b.className = "b";
+      b.innerHTML = `<div class="note">${DEC[k][0]}</div><div class="track"><div class="fill" style="width:${(at[k].ler / mx) * 100}%;background:${DEC[k][1]}"></div><span class="val">${Math.round(v).toLocaleString()} wrong per million</span></div>`;
+      bars.appendChild(b);
+    });
+    const ours = at.transformer.ler, base = at[FAM[fam].base[0]].ler;
+    const r = ours / base;
+    $("exp-h").innerHTML = r < 1
+      ? `<span class="win">${(1 / r).toFixed(1)}× fewer errors</span> than ${DEC[FAM[fam].base[0]][0]}`
+      : `<span class="lose">${r.toFixed(2)}× more errors</span> than ${DEC[FAM[fam].base[0]][0]}`;
+    const best = FAM[fam].base.filter((k) => at[k]).map((k) => [k, at[k].ler]).sort((a, b) => a[1] - b[1])[0];
+    $("exp-s").textContent = best[1] < ours
+      ? `${DEC[best[0]][0]} is still ahead at this setting.`
+      : `Best of all decoders tested at this setting.`;
+  }
+  $("pslider").oninput = render;
+  buildDists(); render();
+
+  /* ---------- real chip table ---------- */
+  const tb = document.querySelector("#gtable tbody");
+  const groups = {};
+  D.google.forEach((r) => { const k = `${r.dataset}|${r.d}|${r.rounds}`; (groups[k] = groups[k] || {})[r.decoder] = r.ler; });
+  Object.entries(groups).sort((a, b) => {
+    const [da, xa, ra] = a[0].split("|"), [db, xb, rb] = b[0].split("|");
+    return da.localeCompare(db) || xa - xb || ra - rb;
+  }).forEach(([k, g]) => {
+    const [ds, d, r] = k.split("|");
+    const corr = g.google_correlated_matching ?? g.google_correlated_matching_decoder_with_rl_optimized_prior;
+    const win = g.transformer < g.pymatching;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${ds === "sycamore" ? "Google Sycamore" : "Google Willow"}, size ${d}, ${r} rounds</td>
+      <td>${fmtPct(g.transformer)}</td><td>${fmtPct(g.pymatching)}</td><td>${corr !== undefined ? fmtPct(corr) : "–"}</td>
+      <td class="${win ? "win" : "lose"}">${win ? "Beats PyMatching" : "Behind"}</td>`;
+    tb.appendChild(tr);
+  });
+
+  /* ---------- speed ---------- */
+  const sp = D.speed.filter((r) => r.us_per_round !== undefined);
+  const best = (hw, d) => sp.filter((r) => r.d === d && r.hardware === hw).sort((a, b) => a.us_per_round - b.us_per_round)[0];
+  const lo = Math.log10(0.1), hi = Math.log10(200);
+  const pos = (v) => ((Math.log10(v) - lo) / (hi - lo)) * 100;
+  const el = $("speed");
+  [["AWS g4dn.xlarge T4 GPU, TensorRT EP fp16", "GPU, optimised (TensorRT)", "#d7263d"],
+   ["AWS g4dn.xlarge T4 GPU, CUDA EP", "GPU, standard", "#2e86ab"],
+   ["Apple M1 Pro CPU (ONNX Runtime)", "Laptop CPU (Apple M1 Pro)", "#8a94a6"]].forEach(([hw, label, col]) => {
+    [3, 5, 7].forEach((d) => {
+      const r = best(hw, d); if (!r) return;
+      const row = document.createElement("div"); row.className = "speedrow";
+      row.innerHTML = `<div>${label}, size ${d}</div><div class="speedtrack"><div class="speedfill" style="width:${pos(r.us_per_round)}%;background:${col}"></div><div class="goal" style="left:${pos(1)}%"></div></div><div><b>${r.us_per_round < 10 ? r.us_per_round.toFixed(2) : Math.round(r.us_per_round)} µs</b></div>`;
+      el.appendChild(row);
+    });
+  });
+})();
+</script>
+</body>
+</html>
