@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Circuit Agent: plain English in, verified quantum circuit out</title>
+<style>
+  :root { --navy:#0b1f3a; --blue:#2e7dff; --ink:#1d2733; --grey:#5b6672; --line:#e3e8ee; --ok:#12a150; --bad:#d64545; --amber:#c98a00; --bg:#f6f8fb; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--ink); line-height:1.55; background:#fff; }
+  .wrap { max-width:1080px; margin:0 auto; padding:0 24px; }
+  header { background:var(--navy); color:#fff; padding:72px 0 64px; }
+  header h1 { font-size:44px; line-height:1.15; margin:0 0 16px; }
+  header p { font-size:20px; color:#c9d6ea; max-width:760px; margin:0 0 28px; }
+  .cta { display:inline-block; background:var(--blue); color:#fff; padding:12px 22px; border-radius:8px; text-decoration:none; font-weight:600; }
+  section { padding:64px 0; border-bottom:1px solid var(--line); }
+  section.alt { background:var(--bg); }
+  h2 { font-size:30px; margin:0 0 10px; color:var(--navy); }
+  .lead { font-size:18px; color:var(--grey); margin:0 0 32px; max-width:780px; }
+  .grid { display:grid; gap:20px; }
+  .g3 { grid-template-columns:repeat(3,1fr); } .g2 { grid-template-columns:repeat(2,1fr); } .g4 { grid-template-columns:repeat(4,1fr); }
+  @media (max-width:820px){ .g3,.g2,.g4 { grid-template-columns:1fr; } header h1{font-size:34px;} }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:22px; }
+  .card h3 { margin:0 0 8px; font-size:18px; color:var(--navy); }
+  .card p { margin:0; color:var(--grey); }
+  .num { font-size:34px; font-weight:700; color:var(--blue); }
+  .steps { counter-reset:s; display:grid; grid-template-columns:repeat(5,1fr); gap:12px; }
+  @media (max-width:820px){ .steps{grid-template-columns:1fr;} }
+  .step { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px; position:relative; }
+  .step::before { counter-increment:s; content:counter(s); position:absolute; top:-14px; left:16px; background:var(--blue); color:#fff; width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; }
+  .step h4 { margin:8px 0 6px; font-size:16px; }
+  .step p { margin:0; font-size:14px; color:var(--grey); }
+
+  /* demo player */
+  .demo { background:#fff; border:1px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:0 6px 24px rgba(11,31,58,.06); }
+  .tabs { display:flex; flex-wrap:wrap; border-bottom:1px solid var(--line); background:var(--bg); }
+  .tab { border:0; background:none; padding:14px 18px; font-size:15px; cursor:pointer; color:var(--grey); border-bottom:3px solid transparent; }
+  .tab.on { color:var(--navy); font-weight:600; border-bottom-color:var(--blue); background:#fff; }
+  .stage { padding:26px; min-height:520px; }
+  .ask { display:flex; gap:12px; align-items:center; border:1px solid var(--line); border-radius:10px; padding:14px 16px; font-size:17px; margin-bottom:22px; }
+  .ask .who { font-weight:700; color:var(--blue); white-space:nowrap; }
+  .caret { display:inline-block; width:2px; height:1.1em; background:var(--ink); vertical-align:-2px; animation:blink 1s step-end infinite; }
+  @keyframes blink { 50% { opacity:0; } }
+  .log { list-style:none; padding:0; margin:0 0 22px; }
+  .log li { display:flex; gap:14px; padding:12px 14px; border-radius:10px; margin-bottom:10px; background:var(--bg); opacity:0; transform:translateY(6px); transition:all .35s ease; }
+  .log li.show { opacity:1; transform:none; }
+  .badge { flex:0 0 auto; font-size:12px; font-weight:700; padding:3px 9px; border-radius:20px; height:fit-content; color:#fff; text-transform:uppercase; letter-spacing:.03em; }
+  .b-bad{background:var(--bad);} .b-ok{background:var(--ok);} .b-keep{background:var(--amber);} .b-info{background:var(--blue);}
+  .log .t { font-weight:600; } .log .d { color:var(--grey); font-size:14px; }
+  .result { opacity:0; transition:opacity .5s ease; } .result.show { opacity:1; }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); }
+  th { color:var(--grey); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.03em; }
+  td.better { color:var(--ok); font-weight:700; }
+  .bar { height:10px; border-radius:6px; background:#dbe3ee; position:relative; margin-top:6px; }
+  .bar > span { position:absolute; left:0; top:0; bottom:0; border-radius:6px; }
+  .pill { display:inline-block; font-size:13px; background:#eef4ff; color:var(--blue); border-radius:20px; padding:3px 10px; margin-right:6px; }
+  .controls { display:flex; gap:10px; margin-top:18px; }
+  .btn { border:1px solid var(--line); background:#fff; padding:9px 16px; border-radius:8px; cursor:pointer; font-size:14px; }
+  .btn.primary { background:var(--blue); color:#fff; border-color:var(--blue); }
+  .note { font-size:13px; color:var(--grey); background:#fff8e6; border:1px solid #f1dfae; border-radius:10px; padding:12px 14px; margin-top:22px; }
+  figure { margin:0; } figure img { width:100%; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  figure img.circ { height:230px; object-fit:contain; padding:10px; }
+  figcaption { font-size:14px; color:var(--grey); margin-top:8px; }
+  footer { padding:40px 0; color:var(--grey); font-size:14px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>Describe a quantum task in plain English.<br>Get back a circuit that is proven correct and ready for real hardware.</h1>
+    <p>Quantum Circuit Agent writes the quantum program, tests it against the known right answer, fixes its own mistakes, trims it, and compiles it for IBM, Rigetti, IQM and IonQ, with a cost estimate for each. It works like a coding assistant for quantum computers.</p>
+    <a class="cta" href="#demo">Watch it work</a>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h2>Why this matters</h2>
+    <p class="lead">Quantum programs fail quietly. A wrong circuit still runs, still returns numbers, and still gets billed.</p>
+    <div class="grid g3">
+      <div class="card"><h3>Mistakes are invisible</h3><p>A missing step or a wrong angle produces results that look plausible. Without an independent check you find out after the money is spent, or never.</p></div>
+      <div class="card"><h3>Every vendor is different</h3><p>IBM, Rigetti, IQM and IonQ each use their own gate types and wiring. The same idea has to be rebuilt for each machine.</p></div>
+      <div class="card"><h3>Size decides the answer</h3><p>Every extra operation between two qubits adds error. On today's machines, a smaller circuit is often the difference between a usable result and noise.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <p class="lead">An AI model does the writing. A simulator does the judging. Nothing reaches you until it passes.</p>
+    <div class="steps">
+      <div class="step"><h4>Understand</h4><p>Turns your request into a precise task with a known correct outcome.</p></div>
+      <div class="step"><h4>Write</h4><p>The AI model drafts the quantum circuit.</p></div>
+      <div class="step"><h4>Check and fix</h4><p>A simulator tests it against the right answer and says exactly what is wrong. The model revises until it passes.</p></div>
+      <div class="step"><h4>Trim</h4><p>The model proposes a leaner version. It is kept only if it still passes and is genuinely smaller.</p></div>
+      <div class="step"><h4>Ready for hardware</h4><p>Compiled for four vendors, each version re-checked, with gate counts and a price per run.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="demo">
+  <div class="wrap">
+    <h2>See it work</h2>
+    <p class="lead">Each demo replays a real recorded run: the request, every check, every fix, and the final hardware comparison against the standard Qiskit compiler. Pick one.</p>
+
+    <div class="demo">
+      <div class="tabs" id="tabs"></div>
+      <div class="stage">
+        <div class="ask"><span class="who">You</span><span id="askText"></span><span class="caret" id="caret"></span></div>
+        <ul class="log" id="log"></ul>
+        <div class="result" id="result"></div>
+        <div class="controls">
+          <button class="btn primary" id="replay">Replay</button>
+          <button class="btn" id="skip">Show all</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="note">These runs used the product's offline stand-in model, which supplies prepared answers, including realistic first-draft mistakes. That lets the whole check, fix and compile process be shown and repeated exactly. Every check, gate count and simulation shown is real. How often a live AI model finds these answers on its own has not been measured yet.</div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2>A smarter circuit, not just a tidier one</h2>
+    <p class="lead">A compiler can only rearrange the circuit it is given. The agent can choose a better method. Here it is finding the lowest energy of a hydrogen molecule, a standard first problem in quantum chemistry.</p>
+    <div class="grid g2">
+      <figure><img class="circ" src="img/vqe_library.png" alt="Standard library circuit for hydrogen, 12 tunable settings and 6 two-qubit operations"><figcaption><b>Standard approach:</b> 12 tunable settings, 6 two-qubit operations.</figcaption></figure>
+      <figure><img class="circ" src="img/vqe_agent.png" alt="Agent circuit for hydrogen, 1 tunable setting and 3 two-qubit operations"><figcaption><b>Agent:</b> 1 tunable setting, 3 two-qubit operations. It uses the fact that the molecule keeps its electron count. Both reach the exact energy (-1.137306 Hartree).</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Results across 18 benchmark tasks</h2>
+    <p class="lead">Compared with Qiskit's standard compiler on the same tasks: Fourier transforms, search, an adder, entangled states, a hidden-string puzzle and the hydrogen molecule.</p>
+    <div class="grid g4" style="margin-bottom:28px">
+      <div class="card"><div class="num">18 / 18</div><p>tasks pass the correctness check</p></div>
+      <div class="card"><div class="num">9</div><p>first-draft bugs caught and fixed by the agent</p></div>
+      <div class="card"><div class="num">7&ndash;11%</div><p>fewer two-qubit operations on IBM, Rigetti and IQM</p></div>
+      <div class="card"><div class="num">49&rarr;60%</div><p>success rate for 4-qubit search on IBM's noise model</p></div>
+    </div>
+    <div class="grid g2">
+      <figure><img src="img/two_qubit_reduction.png" alt="Two-qubit operation reduction per task and vendor"><figcaption>Fewer two-qubit operations than the standard compiler, per task and vendor. A missing bar means no change.</figcaption></figure>
+      <figure><img src="img/noisy_success.png" alt="Probability of the correct answer under simulated hardware noise"><figcaption>How often the right answer comes out under simulated hardware noise. The gains are largest on the deeper circuits.</figcaption></figure>
+    </div>
+    <p class="lead" style="margin-top:24px">Where it does not help much: very small circuits are already close to optimal, and IonQ's fully connected machine leaves little to improve (about 2%). Braket charges per shot whatever the circuit size, so the saving there comes from needing fewer shots and fewer reruns, not from a cheaper single run.</p>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2>Who it is for</h2>
+    <p class="lead">Anyone who needs a quantum circuit to be right the first time it touches paid hardware.</p>
+    <div class="grid g3">
+      <div class="card"><h3>Scientists and R&amp;D teams</h3><p>Chemists, materials and optimization researchers who know their problem but not quantum gate design. They describe the goal and get a checked circuit back.</p></div>
+      <div class="card"><h3>Quantum software teams</h3><p>Engineers who build circuits every day and want the testing, trimming and four-vendor compiling done for them, with proof each version is still correct.</p></div>
+      <div class="card"><h3>Teams choosing hardware</h3><p>One request yields side-by-side size and cost for IBM, Rigetti, IQM and IonQ, so the vendor choice rests on numbers.</p></div>
+      <div class="card"><h3>Budget owners</h3><p>Every paid run is priced first and needs approval, under a hard spending cap. Bad circuits are stopped before they cost anything.</p></div>
+      <div class="card"><h3>Educators and students</h3><p>Each step is visible: what was wrong, why, and what fixed it. That makes it a guided way to learn how quantum algorithms are built.</p></div>
+      <div class="card"><h3>Hardware and cloud providers</h3><p>More of their customers' jobs succeed on the first try, with circuits already fitted to their machines.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Where it stands</h2>
+    <div class="grid g2">
+      <div class="card"><h3>Working today</h3><p>Plain-English requests for six task families. The check, fix and trim loop. Compiling for four vendors, with every version re-checked. Free local noise simulation. Cost estimates. A spending guard.</p></div>
+      <div class="card"><h3>Next</h3><p>Measure a live AI model on the full benchmark. Run final circuits on IBM's free plan, then on Amazon Braket hardware. Add more task types (optimization, error correction, custom operations) and live device layouts.</p></div>
+    </div>
+  </div>
+</section>
+
+<footer><div class="wrap">Quantum Circuit Agent. Prototype. Prices quoted from Amazon Braket and IBM Quantum public pricing; check before spending.</div></footer>
+
+<script>
+const DEMOS = [
+  { tab: "Search (Grover)", ask: "Find the one marked item among 8 possibilities, with high confidence.", secs: 5.6,
+    log: [
+      ["bad","First draft","Checker: in the worst case it finds the right item only 78% of the time; 90% is required. It searched only once."],
+      ["ok","Revised","Checker: now finds the right item at least 94.5% of the time, for every one of the 8 possible marked items."],
+      ["ok","Trimmed","Same answer with a slightly shorter circuit (57 to 55 steps deep). Kept."],
+    ],
+    hw: [["IBM Heron",39,31],["Rigetti Ankaa-3",61,33],["IQM Garnet",45,31],["IonQ Forte",20,18]],
+    noise: [0.79,0.81], noiseLabel: "Right answer under IBM's noise model" },
+  { tab: "4-bit adder", ask: "Build a circuit that adds two 4-bit numbers, correct for every input.", secs: 13.9,
+    log: [
+      ["bad","First draft","Checker: 256 of 512 inputs give the wrong result. Example: 1 + 15 should carry into a fifth bit, but the carry is lost."],
+      ["ok","Revised","Checker: all 512 possible inputs give the correct sum and carry."],
+      ["keep","Trim attempt","No smaller correct version found, so the original is kept."],
+    ],
+    hw: [["IBM Heron",102,94],["Rigetti Ankaa-3",127,126],["IQM Garnet",91,85],["IonQ Forte",57,57]],
+    noise: [0.49,0.58], noiseLabel: "Correct sum (5 + 6 + 1) under IBM's noise model" },
+  { tab: "Hydrogen molecule", ask: "Find the ground-state energy of H2 on 4 qubits, within chemical accuracy.", secs: 5.0,
+    log: [
+      ["ok","First draft","Checker: energy matches the exact value (-1.137306 Hartree), using 8 tunable settings."],
+      ["ok","Trimmed","A method that uses the molecule's physics: 1 tunable setting, half the two-qubit operations, still exact. Accepted."],
+    ],
+    hw: [["IBM Heron",6,3],["Rigetti Ankaa-3",12,6],["IQM Garnet",6,3],["IonQ Forte",6,3]],
+    extra: "Error from the exact energy: 0.000 mHa; the target is under 1.6 mHa." },
+  { tab: "Fourier transform", ask: "Build the exact 4-qubit quantum Fourier transform.", secs: 4.2,
+    log: [
+      ["bad","First draft","Checker: the output qubits come out in reverse order. The final reordering step is missing."],
+      ["ok","Revised","Checker: matches the reference transform exactly."],
+      ["keep","Trim attempt","The proposed version was no smaller, so the original is kept."],
+    ],
+    hw: [["IBM Heron",19,17],["Rigetti Ankaa-3",16,14],["IQM Garnet",16,14],["IonQ Forte",6,6]] },
+  { tab: "Entangled state (GHZ)", ask: "Entangle 10 qubits so they are all 0 or all 1 together.", secs: 5.5,
+    log: [
+      ["ok","First draft","Checker: exact state, but it links the qubits one after another, 10 steps deep."],
+      ["ok","Trimmed","Links them in a branching pattern instead, 5 steps deep. Same state. Accepted."],
+    ],
+    hw: [["IBM Heron",30,30],["Rigetti Ankaa-3",82,30],["IQM Garnet",29,11],["IonQ Forte",29,12]], hwMetric: "Circuit depth (steps)" },
+];
+
+const tabs = document.getElementById("tabs"), askText = document.getElementById("askText"),
+      caret = document.getElementById("caret"), logEl = document.getElementById("log"), result = document.getElementById("result");
+let timers = [], current = 0;
+
+function clear() { timers.forEach(clearTimeout); timers = []; }
+function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+
+function renderResult(d) {
+  const metric = d.hwMetric || "Two-qubit operations";
+  const max = Math.max(...d.hw.map(r => r[1]));
+  let rows = d.hw.map(([v,b,a]) => {
+    const pct = b ? Math.round(100*(b-a)/b) : 0;
+    return `<tr><td>${v}</td><td>${b}<div class="bar"><span style="width:${100*b/max}%;background:#9aa5b1"></span></div></td>
+      <td class="${a<b?'better':''}">${a}<div class="bar"><span style="width:${100*a/max}%;background:var(--blue)"></span></div></td>
+      <td class="${a<b?'better':''}">${pct>0?'-'+pct+'%':'same'}</td></tr>`;
+  }).join("");
+  let html = `<div style="margin-bottom:10px"><span class="pill">Verified</span><span class="pill">Re-checked on all 4 vendors</span><span class="pill">${d.secs}s total</span></div>
+    <table><thead><tr><th>Vendor</th><th>${metric}: standard compiler</th><th>Agent</th><th>Change</th></tr></thead><tbody>${rows}</tbody></table>`;
+  if (d.noise) {
+    html += `<div style="margin-top:18px"><b>${d.noiseLabel}:</b> ${Math.round(d.noise[0]*100)}% with the standard compiler, <span style="color:var(--ok);font-weight:700">${Math.round(d.noise[1]*100)}%</span> with the agent.</div>`;
+  }
+  if (d.extra) html += `<div style="margin-top:18px">${d.extra}</div>`;
+  html += `<div style="margin-top:10px;color:var(--grey);font-size:14px">Price for 1,000 shots: IBM free on its Open Plan, Rigetti $0.73, IQM $1.75, IonQ $80.30.</div>`;
+  result.innerHTML = html;
+}
+
+function play(i, instant) {
+  clear(); current = i;
+  [...tabs.children].forEach((t,k) => t.classList.toggle("on", k===i));
+  const d = DEMOS[i];
+  logEl.innerHTML = ""; result.classList.remove("show"); renderResult(d);
+  d.log.forEach(([kind,title,detail]) => {
+    const li = document.createElement("li");
+    const label = {bad:"Failed", ok:"Passed", keep:"Kept", info:"Info"}[kind];
+    li.innerHTML = `<span class="badge b-${kind}">${label}</span><div><div class="t">${title}</div><div class="d">${detail}</div></div>`;
+    logEl.appendChild(li);
+  });
+  const items = [...logEl.children];
+  if (instant) { askText.textContent = d.ask; caret.style.display="none"; items.forEach(li=>li.classList.add("show")); result.classList.add("show"); return; }
+  askText.textContent = ""; caret.style.display = "inline-block";
+  let t = 0;
+  [...d.ask].forEach((ch,k) => later(() => { askText.textContent += ch; }, t += 28));
+  later(() => caret.style.display = "none", t += 300);
+  items.forEach(li => later(() => li.classList.add("show"), t += 1300));
+  later(() => result.classList.add("show"), t += 1200);
+}
+
+DEMOS.forEach((d,i) => { const b = document.createElement("button"); b.className="tab"; b.textContent=d.tab; b.onclick=()=>play(i); tabs.appendChild(b); });
+document.getElementById("replay").onclick = () => play(current);
+document.getElementById("skip").onclick = () => play(current, true);
+// Links like index.html?demo=2&show=all open a given demo, optionally already finished.
+const qs = new URLSearchParams(location.search);
+const start = Math.min(Math.max(parseInt(qs.get("demo") || "0", 10) || 0, 0), DEMOS.length - 1);
+play(start, qs.get("show") === "all");
+</script>
+</body>
+</html>
