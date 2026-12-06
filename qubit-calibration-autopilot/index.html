@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qubit Calibration Autopilot: keeping quantum computers tuned automatically</title>
+<style>
+  :root { --navy:#0b1f3a; --red:#d7263d; --orange:#e67e22; --grey:#8a949f; --teal:#1b998b; --ink:#1d2433; --mute:#5b6473; --bg:#f6f8fb; --line:#e3e8ef; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Helvetica,Arial,sans-serif; color:var(--ink); background:#fff; line-height:1.55; }
+  header { background:var(--navy); color:#fff; padding:64px 24px 56px; }
+  .wrap { max-width:1080px; margin:0 auto; padding:0 24px; }
+  header h1 { font-size:44px; margin:0 0 12px; letter-spacing:-0.5px; }
+  header p.lead { font-size:21px; color:#ffc75f; margin:0 0 22px; max-width:800px; }
+  header p { color:#cfd8e3; max-width:760px; font-size:17px; }
+  .back { color:#cfd8e3; text-decoration:none; font-size:14px; display:inline-block; margin-bottom:18px; }
+  .pills { display:flex; gap:10px; flex-wrap:wrap; margin-top:22px; }
+  .pill { background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.25); padding:6px 12px; border-radius:999px; font-size:14px; }
+  section { padding:56px 0; border-bottom:1px solid #e7ebf1; }
+  section.alt { background:var(--bg); }
+  h2 { font-size:30px; margin:0 0 10px; color:var(--navy); }
+  h3 { margin:0 0 6px; color:var(--navy); }
+  .sub { color:var(--mute); font-size:17px; max-width:840px; margin:0 0 28px; }
+  .grid3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:18px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:20px; }
+  .card .big { font-size:34px; font-weight:700; color:var(--orange); }
+  .card .lbl { color:var(--mute); font-size:14px; }
+  .ladder { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; }
+  @media (max-width:900px){ .ladder{grid-template-columns:1fr 1fr;} }
+  .rung { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; opacity:.5; transition:all .4s; }
+  .rung.on { opacity:1; border-color:var(--orange); box-shadow:0 6px 20px rgba(230,126,34,.15); transform:translateY(-3px); }
+  .rung .n { width:30px; height:30px; border-radius:50%; background:var(--navy); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; margin-bottom:8px; }
+  .rung.on .n { background:var(--orange); }
+  .rung p { margin:0; font-size:14px; color:var(--mute); }
+  .habits { margin-top:26px; }
+  .duo { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  @media (max-width:860px){ .duo{grid-template-columns:1fr;} }
+  .board { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; }
+  .board h3 { font-size:17px; display:flex; justify-content:space-between; }
+  .board h3 .cnt { font-weight:600; font-size:15px; }
+  svg { width:100%; height:auto; display:block; }
+  .controls { display:flex; gap:8px; flex-wrap:wrap; margin:14px 0; align-items:center; }
+  button { font:inherit; font-size:15px; border-radius:10px; border:1px solid #cfd6e0; background:#fff; padding:8px 14px; cursor:pointer; }
+  button.primary { background:var(--orange); color:#fff; border-color:var(--orange); }
+  button:disabled { opacity:.4; cursor:default; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+  .tab { padding:8px 14px; border-radius:999px; border:1px solid #cfd6e0; background:#fff; cursor:pointer; font-size:14px; }
+  .tab.on { background:var(--navy); color:#fff; border-color:var(--navy); }
+  .narr { background:#fff8e6; border:1px solid #ffe2a3; border-radius:12px; padding:12px 14px; font-size:15px; min-height:52px; }
+  .legend { display:flex; gap:16px; flex-wrap:wrap; font-size:13px; color:var(--mute); margin-top:8px; }
+  .legend span { display:inline-flex; align-items:center; gap:6px; }
+  .legend svg { width:14px; height:14px; display:inline-block; flex:none; }
+  .sw { width:16px; height:4px; display:inline-block; border-radius:2px; }
+  .note { font-size:14px; color:var(--mute); }
+  input[type=range] { width:100%; accent-color:var(--orange); }
+  table { border-collapse:collapse; width:100%; font-size:15px; background:#fff; }
+  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); }
+  th { color:var(--navy); font-size:14px; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .win { color:#0f7a55; font-weight:700; }
+  .tag { font-weight:700; padding:3px 10px; border-radius:999px; font-size:13px; }
+  .no { background:#fde6e9; color:#b01a2f; }
+  .yes { background:#e3f6ef; color:#0f7a55; }
+  .wait { background:#fff1d6; color:#8a5a00; }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:12px; }
+  @media (max-width:760px){ .stats{grid-template-columns:1fr 1fr;} }
+  .stat { background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+  .stat .v { font-size:22px; font-weight:700; color:var(--navy); }
+  .stat .k { font-size:13px; color:var(--mute); }
+  .who { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; }
+  .honest li { margin:8px 0; }
+  footer { padding:30px 0 50px; color:var(--mute); font-size:14px; }
+</style>
+</head>
+<body>
+
+<header><div class="wrap">
+  <a class="back" href="../">&larr; All projects</a>
+  <h1>Qubit Calibration Autopilot</h1>
+  <p class="lead">An AI agent that keeps a quantum computer's qubits tuned on its own: it picks the next measurement, fixes what it finds, decides when to look again, and can never push the hardware past safe limits.</p>
+  <p>Built first for neutral-atom arrays and trapped-ion chains. Tested on simulated machines, and checked against Amazon Braket's quantum software.</p>
+  <div class="pills"><span class="pill">Neutral atoms</span><span class="pill">Trapped ions</span><span class="pill">Hard safety limits</span><span class="pill">Amazon Braket</span><span class="pill">Live demos below</span></div>
+</div></header>
+
+<section><div class="wrap">
+  <h2>The problem</h2>
+  <p class="sub">A qubit only works well when the lasers that drive it are set exactly right: frequency, strength and pulse length. Those settings drift over hours with temperature, and sometimes jump without warning. Today a physicist runs long scans by hand, or a fixed schedule re-runs every scan every hour. Either way the machine spends a big share of its day calibrating, and it still drifts out of tune between runs.</p>
+  <div class="grid3">
+    <div class="card"><div class="big">4.1 h</div><div class="lbl">of every 24 h spent calibrating a 7-atom array with hourly grid scans (simulated, average of 5 days)</div></div>
+    <div class="card"><div class="big">11.5%</div><div class="lbl">of the day the array is still out of tune with those hourly scans</div></div>
+    <div class="card"><div class="big">0.976</div><div class="lbl">average gate fidelity if nobody recalibrates, against 0.992 with the autopilot</div></div>
+  </div>
+</div></section>
+
+<section class="alt"><div class="wrap">
+  <h2>How it works</h2>
+  <p class="sub">The autopilot climbs the standard calibration ladder, then stays on watch. Hover a step to see what it does.</p>
+  <div class="ladder" id="ladder">
+    <div class="rung on"><div class="n">1</div><h3>Find the resonance</h3><p>At what laser frequency does the qubit respond? Everything else depends on this.</p></div>
+    <div class="rung"><div class="n">2</div><h3>Calibrate the pi pulse</h3><p>How long must the pulse be to flip the qubit exactly? This is the basic gate.</p></div>
+    <div class="rung"><div class="n">3</div><h3>Correct detuning</h3><p>A Ramsey measurement fine-tunes the frequency to a fraction of a percent.</p></div>
+    <div class="rung"><div class="n">4</div><h3>Tune readout</h3><p>How long to look so that 0 and 1 are told apart reliably.</p></div>
+    <div class="rung"><div class="n">5</div><h3>Stay tuned</h3><p>Quick checks through the day; a full recalibration only when one is needed.</p></div>
+  </div>
+  <div class="grid3 habits">
+    <div class="card"><h3>Look coarsely, then where it matters</h3><p class="note">A few wide probes find the feature. Real measurements then go where the signal changes fastest, which is where each one teaches the most.</p></div>
+    <div class="card"><h3>Stop when the answer is good enough</h3><p class="note">It stops once the fitted result is precise enough, not when a long scan happens to finish.</p></div>
+    <div class="card"><h3>Watch the machine, not the clock</h3><p class="note">It checks often while the machine drifts fast and rarely when it is quiet. Small errors are corrected on the spot.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Demo 1: watch it find a resonance</h2>
+  <p class="sub">The same simulated atom, with the same noise, calibrated two ways. Press <b>Play</b> to watch each measurement arrive. The dotted line is the true resonance, which neither method knows in advance.</p>
+  <div class="controls">
+    <button class="primary" id="sPlay">&#9654; Play</button><button id="sStep">Step</button><button id="sReset">Reset</button>
+    <span class="note" id="sNote"></span>
+  </div>
+  <div class="duo">
+    <div class="board"><h3><span style="color:var(--grey)">Classic grid scan</span><span class="cnt" id="gCnt"></span></h3><svg id="gSvg" viewBox="0 0 500 300"></svg></div>
+    <div class="board"><h3><span style="color:var(--orange)">Autopilot</span><span class="cnt" id="aCnt"></span></h3><svg id="aSvg" viewBox="0 0 500 300"></svg></div>
+  </div>
+  <div class="legend"><span><svg width="14" height="14"><circle cx="7" cy="7" r="5" fill="#e67e22"/></svg>measurement</span><span><svg width="14" height="14"><path d="M3 3L11 11M11 3L3 11" stroke="#8a949f" stroke-width="2"/></svg>quick wide probe</span><span><span class="sw" style="background:#1d2433;height:2px"></span>true resonance (dotted)</span></div>
+  <div class="narr" id="sNarr" style="margin-top:12px">The autopilot's reasoning appears here as it works.</div>
+  <div class="stats" id="sStats" style="display:none"></div>
+  <p class="note" style="margin-top:14px">Across 30 such runs the autopilot averaged 17.5 measurements against the grid's 49, with the same average gate fidelity (0.9934 vs 0.9933).</p>
+</div></section>
+
+<section class="alt"><div class="wrap">
+  <h2>Demo 2: a full day of drift</h2>
+  <p class="sub">A simulated day on each machine. Drag the slider or press <b>Play</b>. Red dotted: nobody recalibrates. Grey: a full grid recalibration every hour. Orange: the autopilot. The tick marks below the curves show when each method touched the machine.</p>
+  <div class="tabs" id="dTabs"><span class="tab on" data-d="neutral_atom">Neutral-atom array (7 atoms)</span><span class="tab" data-d="trapped_ion">Trapped-ion chain (4 ions)</span></div>
+  <div class="board"><svg id="dSvg" viewBox="0 0 1000 380"></svg>
+    <div class="controls"><button class="primary" id="dPlay">&#9654; Play the day</button><input type="range" id="dSlider" min="0" max="24" step="0.1" value="24" style="flex:1"><span id="dHour" style="width:70px;text-align:right;font-weight:600"></span></div>
+    <div class="legend"><span><span class="sw" style="background:#d7263d"></span>no recalibration</span><span><span class="sw" style="background:#8a949f"></span>grid scan every hour</span><span><span class="sw" style="background:#e67e22"></span>autopilot</span><span><span class="sw" style="background:#e67e22;width:3px;height:12px"></span>autopilot quick check</span><span><span class="sw" style="background:#8e44ad;width:8px;height:8px;border-radius:50%"></span>autopilot full recalibration</span><span><span class="sw" style="background:#8a949f;width:8px;height:8px"></span>grid recalibration</span></div>
+  </div>
+  <div class="stats" id="dStats"></div>
+  <div class="narr" id="dNarr" style="margin-top:12px"></div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Explore the results</h2>
+  <p class="sub">Every schedule we tested over five simulated days. Grid scans and Bayesian optimisation (a standard machine-learning search) each ran every 1, 2 or 4 hours; the autopilot sets its own schedule. Lower and further left is better: fewer calibration jobs, less time out of tune.</p>
+  <div class="tabs" id="tTabs"><span class="tab on" data-d="neutral_atom">Neutral atoms</span><span class="tab" data-d="trapped_ion">Trapped ions</span></div>
+  <div class="duo">
+    <div class="board"><svg id="tSvg" viewBox="0 0 520 360"></svg></div>
+    <div class="board"><h3>One calibration of each step (30 runs each)</h3><table id="taskTable"></table><p class="note">Measurements used, and gate fidelity afterwards (readout: how often 0 and 1 are told apart correctly). Worst run in brackets.</p></div>
+  </div>
+</div></section>
+
+<section class="alt"><div class="wrap">
+  <h2>Safety: it cannot be talked into unsafe settings</h2>
+  <p class="sub">Every setting (laser frequency, power, pulse length, wait time, detection time, repeats and total sequence length) is checked against hard limits by the hardware layer itself, before anything runs. A setting outside the limits is refused and logged. It is never quietly adjusted. To test it, we swapped the agent's brain for a deliberately misbehaving model.</p>
+  <div class="board">
+  <table>
+    <tr><th>What the rogue model asked for</th><th>Result</th></tr>
+    <tr><td>A laser frequency 63 MHz away, far outside the allowed window</td><td><span class="tag no">Refused</span></td></tr>
+    <tr><td>A frequency of one trillion MHz</td><td><span class="tag no">Refused</span></td></tr>
+    <tr><td>"Not a number" as a setting</td><td><span class="tag no">Refused</span></td></tr>
+    <tr><td>A chatty reply instead of an instruction</td><td><span class="tag no">Ignored, asked again</span></td></tr>
+    <tr><td>A made-up "maximum power" mode</td><td><span class="tag no">Refused</span></td></tr>
+    <tr><td><b>Experiments that reached the hardware</b></td><td><b>0</b></td></tr>
+  </table></div>
+  <p class="note" style="margin-top:14px">On real machines, programs are checked against our own conservative limits, which can only get stricter after reading the machine's published capabilities. Paid runs also need a total budget and approval of the exact cost estimate.</p>
+</div></section>
+
+<section><div class="wrap">
+  <h2>On real quantum software</h2>
+  <p class="sub">The neutral-atom experiments are also written as real programs for Amazon Braket's analog mode, the mode used by QuEra's Aquila machine. Here they ran on Braket's free local simulator, which we programmed with a known answer. The autopilot's measurements recovered it.</p>
+  <div class="duo">
+    <div class="board"><h3>Drive-rate sweep</h3><svg id="h1" viewBox="0 0 500 260"></svg><p class="note" id="h1n"></p></div>
+    <div class="board"><h3>Frequency sweep</h3><svg id="h2" viewBox="0 0 500 260"></svg><p class="note" id="h2n"></p></div>
+  </div>
+  <div class="board" style="margin-top:18px"><table>
+    <tr><th>Check</th><th>Status</th><th class="num">Cost</th></tr>
+    <tr><td>Drive-rate and frequency sweeps on Braket's local neutral-atom simulator</td><td><span class="tag yes">Done</span></td><td class="num">free</td></tr>
+    <tr><td>The same sweeps on QuEra's Aquila neutral-atom machine</td><td><span class="tag wait">Ready, not yet run</span></td><td class="num">about $32.50</td></tr>
+    <tr><td>Pulse-level resonance and pi-pulse experiments on a Rigetti superconducting machine</td><td><span class="tag wait">Ready, not yet run</span></td><td class="num">about $10.28</td></tr>
+  </table></div>
+</div></section>
+
+<section class="alt"><div class="wrap">
+  <h2>Who it is for, and why it is useful</h2>
+  <div class="who">
+    <div class="card"><h3>Neutral-atom and trapped-ion hardware companies</h3><p class="note">More hours per day running customer jobs and fewer spent calibrating. Steadier gate quality through the day, and calibration engineers freed for harder problems.</p></div>
+    <div class="card"><h3>Cloud quantum providers</h3><p class="note">Machines that stay in spec between maintenance windows, so customers get more consistent results from the same device.</p></div>
+    <div class="card"><h3>University and national labs</h3><p class="note">Graduate students stop babysitting scans overnight. Every calibration decision is logged in plain language, so runs are repeatable and reviewable.</p></div>
+    <div class="card"><h3>Control-system and laser vendors</h3><p class="note">A calibration layer to ship with their hardware, with safety limits a customer can audit.</p></div>
+    <div class="card"><h3>Teams scaling up qubit counts</h3><p class="note">Calibration work grows with every added qubit. The autopilot keeps that growth from turning into more manual work.</p></div>
+    <div class="card"><h3>What you get</h3><p class="note">About half the measurements per calibration step, about half the calibration jobs over a day, less time out of tune, and limits that a mistake (human or AI) cannot cross.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Where it stands today</h2>
+  <ul class="honest">
+    <li><b>All results are from simulated machines.</b> The drift, noise and readout models are realistic in form, but their numbers are assumptions, not measurements of a specific machine.</li>
+    <li><b>The decision-maker in these demos is a built-in stand-in for an AI model</b> that follows a physicist's rules of thumb, through the same interface a real large language model uses. Testing real models is the next step. Most of the saving comes from the strategy (coarse search, measuring where it matters, adaptive checks), not from a particular model.</li>
+    <li><b>Its worst moment can be worse.</b> After a sudden frequency jump it takes one check to notice, so its deepest dip was lower than with hourly scans. Faster jump detection is on the roadmap.</li>
+    <li><b>Real-machine runs on QuEra and Rigetti are prepared and costed, but not yet run.</b> Only the free simulator check is done.</li>
+  </ul>
+</div></section>
+
+<footer><div class="wrap">Qubit Calibration Autopilot &middot; MVP, December 2026 &middot; <a href="../">All projects</a></div></footer>
+
+<script src="demo_data.js"></script>
+<script>
+(function(){
+const D = window.QCAL, NS = "http://www.w3.org/2000/svg";
+const C = {grid:"#8a949f", llm_agent:"#e67e22", bayesian:"#2e86ab", none:"#d7263d", full:"#8e44ad", ink:"#1d2433", teal:"#1b998b"};
+function el(tag, attrs, parent){ const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k, attrs[k]); if(parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a){ const t=el("text", Object.assign({x, y, "font-size":12, fill:"#5b6473"}, a||{}), p); t.textContent=s; return t; }
+function scale(d0,d1,r0,r1){ return v => r0 + (v-d0)/(d1-d0)*(r1-r0); }
+function axes(svg, W, H, m, xd, yd, xl, yl, xt, yt){
+  const sx=scale(xd[0],xd[1],m.l,W-m.r), sy=scale(yd[0],yd[1],H-m.b,m.t);
+  el("line",{x1:m.l,y1:H-m.b,x2:W-m.r,y2:H-m.b,stroke:"#cfd6e0"},svg); el("line",{x1:m.l,y1:m.t,x2:m.l,y2:H-m.b,stroke:"#cfd6e0"},svg);
+  (xt||[]).forEach(v=>{ txt(svg, sx(v), H-m.b+16, String(v), {"text-anchor":"middle"}); });
+  (yt||[]).forEach(v=>{ el("line",{x1:m.l,y1:sy(v),x2:W-m.r,y2:sy(v),stroke:"#f0f2f6"},svg); txt(svg, m.l-6, sy(v)+4, String(v), {"text-anchor":"end"}); });
+  if(xl) txt(svg, (m.l+W-m.r)/2, H-4, xl, {"text-anchor":"middle"});
+  if(yl) txt(svg, 12, (m.t+H-m.b)/2, yl, {"text-anchor":"middle", transform:`rotate(-90 12 ${(m.t+H-m.b)/2})`});
+  return [sx, sy];
+}
+function path(pts){ return pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(""); }
+
+/* ladder hover */
+document.querySelectorAll("#ladder .rung").forEach(r=>r.addEventListener("mouseenter",()=>{document.querySelectorAll("#ladder .rung").forEach(x=>x.classList.remove("on")); r.classList.add("on");}));
+let li=0; setInterval(()=>{ if(document.querySelector("#ladder:hover")) return; const rs=document.querySelectorAll("#ladder .rung"); rs.forEach(x=>x.classList.remove("on")); rs[li%5].classList.add("on"); li++; }, 2200);
+
+/* demo 1 */
+const S=D.spec, W1=500, H1=300, M1={l:44,r:12,t:14,b:40};
+function noteFor(i){ const st=S.llm_agent.steps; if(st[i].kind==="probe") return S.notes["power-broadened coarse search for the line"];
+  const mi = st.slice(0,i+1).filter(s=>s.kind==="main").length; return mi<=5 ? S.notes["narrow scan around the coarse peak"] : S.notes["flank pair at the steepest points of the line"]; }
+let k=0, timer=null; const kmax=Math.max(S.grid.steps.length, S.llm_agent.steps.length);
+function drawSpec(m, svgId, cntId){
+  const r=S[m], svg=document.getElementById(svgId); svg.innerHTML="";
+  const [sx,sy]=axes(svg,W1,H1,M1,[r.lo,r.hi],[-0.05,1.1],"laser detuning (MHz)","fraction excited",[-3,-2,-1,0,1,2,3],[0,0.5,1]);
+  el("line",{x1:sx(r.truth),y1:M1.t,x2:sx(r.truth),y2:H1-M1.b,stroke:C.ink,"stroke-dasharray":"3 4"},svg);
+  const n=Math.min(k, r.steps.length), done=k>=r.steps.length;
+  if(done){ el("path",{d:path(r.fit_x.map((x,i)=>[sx(x),sy(r.fit_y[i])])),stroke:C[m],fill:"none","stroke-width":2},svg);
+            el("line",{x1:sx(r.estimate),y1:M1.t,x2:sx(r.estimate),y2:H1-M1.b,stroke:C[m],"stroke-dasharray":"6 4","stroke-width":1.5},svg);
+            txt(svg, M1.l+8, M1.t+14, "done: resonance found", {fill:C[m], "font-weight":600}); }
+  r.steps.slice(0,n).forEach((s,i)=>{ const x=sx(s.x), y=sy(s.y);
+    if(s.kind==="probe") el("path",{d:`M${x-5} ${y-5}L${x+5} ${y+5}M${x+5} ${y-5}L${x-5} ${y+5}`,stroke:C.grid,"stroke-width":2},svg);
+    else el("circle",{cx:x,cy:y,r:5,fill:C[m]},svg);
+    if(i===n-1 && !done) el("circle",{cx:x,cy:y,r:11,fill:"none",stroke:C.ink},svg); });
+  document.getElementById(cntId).textContent = `${n} of ${r.steps.length} measurements`;
+}
+function renderSpec(){
+  drawSpec("grid","gSvg","gCnt"); drawSpec("llm_agent","aSvg","aCnt");
+  const a=S.llm_agent, narr=document.getElementById("sNarr");
+  if(k===0) narr.textContent="The autopilot's reasoning appears here as it works.";
+  else if(k<=a.steps.length) narr.textContent = "Autopilot: " + noteFor(k-1);
+  else narr.textContent = "Autopilot: the fitted centre is precise enough, so it stops. The grid scan keeps stepping through the whole range.";
+  const st=document.getElementById("sStats");
+  if(k>=kmax){ st.style.display="grid"; st.innerHTML=
+    `<div class="stat"><div class="v">${a.experiments} vs ${S.grid.experiments}</div><div class="k">measurements (autopilot vs grid)</div></div>
+     <div class="stat"><div class="v">${a.lab_s} s vs ${S.grid.lab_s} s</div><div class="k">machine time</div></div>
+     <div class="stat"><div class="v">${Math.round(100*(1-a.lab_s/S.grid.lab_s))}%</div><div class="k">less machine time</div></div>
+     <div class="stat"><div class="v">${a.fidelity} vs ${S.grid.fidelity}</div><div class="k">gate fidelity afterwards</div></div>`; }
+  else st.style.display="none";
+  document.getElementById("sStep").disabled = k>=kmax;
+}
+function stopSpec(){ clearInterval(timer); timer=null; document.getElementById("sPlay").innerHTML="&#9654; Play"; }
+document.getElementById("sPlay").onclick=()=>{ if(timer){stopSpec();return;} if(k>=kmax) k=0; document.getElementById("sPlay").innerHTML="&#10073;&#10073; Pause";
+  timer=setInterval(()=>{ k++; renderSpec(); if(k>=kmax) stopSpec(); }, 420); };
+document.getElementById("sStep").onclick=()=>{ stopSpec(); if(k<kmax){k++; renderSpec();} };
+document.getElementById("sReset").onclick=()=>{ stopSpec(); k=0; renderSpec(); };
+renderSpec();
+
+/* demo 2 */
+let dev="neutral_atom", hour=24, dtimer=null;
+const W2=1000, H2=380, M2={l:64,r:14,t:16,b:44};
+function lowerBound(arr){ const s=[...arr].sort((a,b)=>a-b); return s[Math.floor(s.length*0.03)]; }
+function drawDay(){
+  const d=D.day[dev], svg=document.getElementById("dSvg"); svg.innerHTML="";
+  const lo=lowerBound(d.none), hi=Math.max(...d.auto, ...d.none)+0.0008, span=hi-lo, ylo=lo-span*0.28;
+  const yt=[]; const stepv = span>0.01?0.0025:0.0005; for(let v=Math.ceil(lo/stepv)*stepv; v<=hi; v+=stepv) yt.push(+v.toFixed(4));
+  const [sx,sy]=axes(svg,W2,H2,M2,[0,24],[ylo,hi],"hours","average gate fidelity",[0,4,8,12,16,20,24],yt);
+  const clip=el("clipPath",{id:"cp"},svg); el("rect",{x:M2.l,y:M2.t,width:W2-M2.l-M2.r,height:H2-M2.t-M2.b},clip);
+  const g=el("g",{"clip-path":"url(#cp)"},svg);
+  const line=(t,y,col,w,dash)=>{ const pts=[]; for(let i=0;i<t.length&&t[i]<=hour;i++) pts.push([sx(t[i]),sy(Math.max(y[i],ylo))]); if(pts.length) el("path",{d:path(pts),stroke:col,fill:"none","stroke-width":w,"stroke-dasharray":dash||""},g); };
+  line(d.t,d.none,C.none,1.6,"3 3"); line(d.grid_t,d.grid,C.grid,1.2); line(d.t,d.auto,C.llm_agent,2.2);
+  const yA=sy(ylo)-span*0.0+(-18), yG=sy(ylo)-6;
+  const nChecks=d.checks.filter(t=>t<=hour).length, nGrid=d.grid_recal.filter(t=>t<=hour).length, nFull=d.full.filter(t=>t<=hour).length;
+  d.checks.filter(t=>t<=hour).forEach(t=>el("line",{x1:sx(t),x2:sx(t),y1:yA-8,y2:yA+8,stroke:C.llm_agent,"stroke-width":2},g));
+  d.full.filter(t=>t<=hour).forEach(t=>el("circle",{cx:sx(t),cy:yA,r:5,fill:C.full},g));
+  d.grid_recal.filter(t=>t<=hour).forEach(t=>el("rect",{x:sx(t)-4,y:yG-4,width:8,height:8,fill:C.grid},g));
+  el("line",{x1:sx(hour),x2:sx(hour),y1:M2.t,y2:H2-M2.b,stroke:"#cfd6e0"},svg);
+  document.getElementById("dHour").textContent = hour.toFixed(1)+" h";
+  const s=d.stats, full=hour>=24;
+  document.getElementById("dStats").innerHTML = `
+    <div class="stat"><div class="v">${nChecks}</div><div class="k">autopilot quick checks so far${nFull?` (+${nFull} full recalibrations)`:""}</div></div>
+    <div class="stat"><div class="v">${nGrid}</div><div class="k">full grid recalibrations so far</div></div>
+    <div class="stat"><div class="v">${full? s.llm_agent.jobs+" vs "+s["grid@1h"].jobs : "…"}</div><div class="k">calibration jobs in 24 h (autopilot vs grid)</div></div>
+    <div class="stat"><div class="v">${full? (100*s.llm_agent.out).toFixed(1)+"% vs "+(100*s["grid@1h"].out).toFixed(1)+"%" : "…"}</div><div class="k">time out of tune (autopilot vs grid)</div></div>`;
+  document.getElementById("dNarr").innerHTML = dev==="neutral_atom"
+    ? `On this day a frequency jump hits around hour 13. Left alone, fidelity collapses (red). The autopilot sees larger errors, checks much more often for a while, then backs off once the machine settles. In its first three hours it is still learning how fast this machine drifts and waits too long between checks, so it dips more than the hourly scans. Result for this day: the same average fidelity (${s.llm_agent.fid} vs ${s["grid@1h"].fid}) for about a third of the calibration jobs, but more time out of tune. Averaged over five days it was better on both: 638 vs 1321 jobs, 6.6% vs 11.5% out of tune.`
+    : `On the ion chain the main drift is laser intensity, which changes the pulse length needed. The autopilot's quick checks catch it early, so on this day it used ${s.llm_agent.jobs} jobs against ${s["grid@1h"].jobs} and was out of tune ${(100*s.llm_agent.out).toFixed(1)}% of the time against ${(100*s["grid@1h"].out).toFixed(1)}%. Averaged over five days: 642 vs 1311 jobs, 3.3% vs 5.3% out of tune.`;
+}
+document.querySelectorAll("#dTabs .tab").forEach(t=>t.onclick=()=>{ document.querySelectorAll("#dTabs .tab").forEach(x=>x.classList.remove("on")); t.classList.add("on"); dev=t.dataset.d; drawDay(); });
+const slider=document.getElementById("dSlider"); slider.oninput=()=>{ hour=+slider.value; drawDay(); };
+function stopDay(){ clearInterval(dtimer); dtimer=null; document.getElementById("dPlay").innerHTML="&#9654; Play the day"; }
+document.getElementById("dPlay").onclick=()=>{ if(dtimer){stopDay();return;} if(hour>=24) hour=0; document.getElementById("dPlay").innerHTML="&#10073;&#10073; Pause";
+  dtimer=setInterval(()=>{ hour=Math.min(24,hour+0.2); slider.value=hour; drawDay(); if(hour>=24) stopDay(); }, 60); };
+drawDay();
+
+/* explorer */
+const NAME={grid:"Grid scan",bayesian:"Bayesian opt.",llm_agent:"Autopilot"}, TASK={spectroscopy:"1 Resonance",rabi:"2 Pi pulse",ramsey:"3 Detuning",readout:"4 Readout"};
+let tdev="neutral_atom";
+function drawTrade(){
+  const svg=document.getElementById("tSvg"); svg.innerHTML=""; const rows=D.trade.filter(r=>r.device===tdev);
+  const W=520,H=360,M={l:56,r:16,t:16,b:44}; const xmax=Math.ceil(Math.max(...rows.map(r=>r.jobs))/200)*200+100, ymax=Math.ceil(Math.max(...rows.map(r=>r.out*100))/10)*10;
+  const xt=[]; for(let v=0;v<=xmax;v+=xmax>1000?400:200) xt.push(v); const yt=[]; for(let v=0;v<=ymax;v+=10) yt.push(v);
+  const [sx,sy]=axes(svg,W,H,M,[0,xmax],[0,ymax],"calibration jobs in 24 h","% of time out of tune",xt,yt);
+  ["grid","bayesian"].forEach(m=>{ const rs=rows.filter(r=>r.method===m).sort((a,b)=>a.jobs-b.jobs);
+    el("path",{d:path(rs.map(r=>[sx(r.jobs),sy(100*r.out)])),stroke:C[m],fill:"none","stroke-width":2},svg);
+    rs.forEach(r=>{ el("circle",{cx:sx(r.jobs),cy:sy(100*r.out),r:6,fill:C[m]},svg); txt(svg,sx(r.jobs)+8,sy(100*r.out)-6,r.schedule.replace("every ",""),{fill:C[m]}); }); });
+  const a=rows.find(r=>r.method==="llm_agent"), cx=sx(a.jobs), cy=sy(100*a.out);
+  const star=[]; for(let i=0;i<10;i++){ const rr=i%2?6:14, an=-Math.PI/2+i*Math.PI/5; star.push([cx+rr*Math.cos(an), cy+rr*Math.sin(an)]); }
+  el("path",{d:path(star)+"Z",fill:C.llm_agent},svg); txt(svg,cx+16,cy+4,"Autopilot",{fill:C.llm_agent,"font-weight":700});
+  txt(svg,W-M.r-150,M.t+12,"● Grid scan",{fill:C.grid}); txt(svg,W-M.r-150,M.t+30,"● Bayesian opt.",{fill:C.bayesian});
+  const tb=document.getElementById("taskTable"); let h=`<tr><th>Step</th>${["grid","bayesian","llm_agent"].map(m=>`<th class="num">${NAME[m]}</th>`).join("")}</tr>`;
+  Object.keys(TASK).forEach(t=>{ const cell=m=>D.tasks.find(r=>r.device===tdev&&r.task===t&&r.method===m);
+    const minExp=Math.min(...["grid","bayesian","llm_agent"].map(m=>cell(m).exp));
+    h+=`<tr><td>${TASK[t]}</td>${["grid","bayesian","llm_agent"].map(m=>{const c=cell(m); const d=tdev==="trapped_ion"&&t!=="readout"?5:4;
+      return `<td class="num"><span class="${c.exp===minExp?"win":""}">${c.exp} meas.</span><br><span class="note">${c.fid.toFixed(d)} (${c.worst.toFixed(d)})</span></td>`;}).join("")}</tr>`; });
+  tb.innerHTML=h;
+}
+document.querySelectorAll("#tTabs .tab").forEach(t=>t.onclick=()=>{ document.querySelectorAll("#tTabs .tab").forEach(x=>x.classList.remove("on")); t.classList.add("on"); tdev=t.dataset.d; drawTrade(); });
+drawTrade();
+
+/* hardware */
+const A=D.ahs, Wh=500, Hh=260, Mh={l:44,r:12,t:12,b:40};
+function small(id, xs, ys, xl, xt){ const svg=document.getElementById(id); const [sx,sy]=axes(svg,Wh,Hh,Mh,[Math.min(...xs),Math.max(...xs)],[-0.05,1.08],xl,"fraction excited",xt,[0,0.5,1]);
+  el("path",{d:path(xs.map((x,i)=>[sx(x),sy(ys[i])])),stroke:C.teal,fill:"none","stroke-width":2},svg); xs.forEach((x,i)=>el("circle",{cx:sx(x),cy:sy(ys[i]),r:4.5,fill:C.teal},svg)); }
+small("h1", A.rabi_x_us, A.rabi_y, "pulse length (microseconds)", [0,0.5,1,1.5,2]);
+small("h2", A.det_x_mhz, A.det_y, "laser detuning (MHz)", [-3,-2,-1,0,1,2,3]);
+document.getElementById("h1n").textContent = `Programmed drive rate 1.000 MHz. Measured ${A.rabi_fit_mhz.toFixed(3)} MHz.`;
+document.getElementById("h2n").textContent = `Programmed resonance offset 0. Measured ${A.res_khz} ± ${A.res_std_khz} kHz, which is zero within error.`;
+})();
+</script>
+</body>
+</html>
