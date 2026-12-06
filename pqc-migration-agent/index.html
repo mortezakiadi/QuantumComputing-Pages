@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PQC Migration Agent: find and fix quantum-vulnerable encryption</title>
+<style>
+  :root { --navy:#0b1f3a; --red:#d7263d; --teal:#1b998b; --green:#0f7a55; --amber:#f18f01; --ink:#1d2433; --mute:#5b6473; --bg:#f6f8fb; --line:#e3e8ef; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif; color:var(--ink); background:#fff; line-height:1.55; }
+  header { background:var(--navy); color:#fff; padding:64px 24px 56px; }
+  .wrap { max-width:1080px; margin:0 auto; padding:0 24px; }
+  header h1 { font-size:44px; margin:0 0 12px; letter-spacing:-0.5px; }
+  header p.lead { font-size:21px; color:#ffc75f; margin:0 0 22px; max-width:800px; }
+  header p { color:#cfd8e3; max-width:780px; font-size:17px; }
+  .pills { display:flex; gap:10px; flex-wrap:wrap; margin-top:22px; }
+  .pill { background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.25); padding:6px 12px; border-radius:999px; font-size:14px; }
+  nav.back { padding:10px 24px; background:#081629; font-size:14px; } nav.back a { color:#9fb3cc; text-decoration:none; }
+  section { padding:56px 0; border-bottom:1px solid #e7ebf1; }
+  section.alt { background:var(--bg); }
+  h2 { font-size:30px; margin:0 0 10px; color:var(--navy); }
+  h3 { margin:0 0 6px; color:var(--navy); }
+  .sub { color:var(--mute); font-size:17px; max-width:840px; margin:0 0 28px; }
+  .grid3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:18px; }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(380px,1fr)); gap:18px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:20px; }
+  .card .big { font-size:34px; font-weight:700; color:var(--red); }
+  .card .big.g { color:var(--green); }
+  .card .lbl { color:var(--mute); font-size:14px; }
+  .shot { width:100%; border:1px solid var(--line); border-radius:14px; box-shadow:0 8px 30px rgba(11,31,58,0.08); display:block; }
+  .cap { color:var(--mute); font-size:14px; margin-top:10px; }
+  /* pipeline */
+  .pipe { display:grid; grid-template-columns:repeat(6,1fr); gap:12px; }
+  @media (max-width:900px){ .pipe{grid-template-columns:1fr 1fr;} }
+  .step { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; }
+  .step .n { width:30px; height:30px; border-radius:50%; background:var(--navy); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; margin-bottom:10px; }
+  .step p { margin:0; font-size:14px; color:var(--mute); }
+  /* interactive demo */
+  .demo { display:grid; grid-template-columns:320px 1fr; gap:26px; align-items:start; }
+  @media (max-width:900px){ .demo{grid-template-columns:1fr;} }
+  .ex { display:block; width:100%; text-align:left; font:inherit; background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:10px; cursor:pointer; }
+  .ex b { display:block; color:var(--navy); } .ex span { font-size:13px; color:var(--mute); }
+  .ex.on { border-color:var(--red); box-shadow:0 6px 20px rgba(215,38,61,0.12); }
+  .controls { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 14px; align-items:center; }
+  button.btn { font:inherit; font-size:15px; border-radius:10px; border:1px solid #cfd6e0; background:#fff; padding:8px 16px; cursor:pointer; }
+  button.primary { background:var(--red); color:#fff; border-color:var(--red); }
+  button:disabled { opacity:0.4; cursor:default; }
+  .stage { display:flex; gap:6px; margin-bottom:14px; }
+  .sdot { flex:1; height:8px; border-radius:4px; background:var(--line); transition:background .3s; }
+  .sdot.on { background:var(--red); }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px 20px; margin-bottom:12px; opacity:0.25; transition:opacity .45s, transform .45s; transform:translateY(6px); }
+  .panel.show { opacity:1; transform:none; }
+  .panel h4 { margin:0 0 8px; font-size:13px; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); }
+  .row { display:flex; gap:16px; flex-wrap:wrap; align-items:center; }
+  .score { font-size:38px; font-weight:700; }
+  .bar { flex:1; min-width:160px; height:12px; background:#eef1f6; border-radius:6px; overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; transition:width .8s; }
+  .tag { font-weight:700; padding:3px 10px; border-radius:999px; font-size:13px; }
+  .t-crit { background:#fde6e9; color:#b01a2f; } .t-high { background:#fff1e0; color:#b45309; } .t-med { background:#fef9c3; color:#854d0e; }
+  .t-ok { background:#e3f6ef; color:var(--green); } .t-man { background:#eef2ff; color:#3730a3; }
+  .ba { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:640px){ .ba{grid-template-columns:1fr;} }
+  .ba div { border-radius:10px; padding:12px 14px; font-size:15px; }
+  .before { background:#fdf2f3; border:1px solid #f6cbd1; } .after { background:#effaf5; border:1px solid #bfe8d6; }
+  .ba b { display:block; font-size:12px; text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px; }
+  ul.checks { list-style:none; margin:0; padding:0; }
+  ul.checks li { padding:6px 0 6px 32px; position:relative; opacity:0.25; transition:opacity .35s; }
+  ul.checks li.show { opacity:1; }
+  ul.checks li::before { content:""; position:absolute; left:0; top:7px; width:22px; height:22px; border-radius:50%; background:var(--line); }
+  ul.checks li.show::before { background:var(--green); }
+  ul.checks li.show::after { content:"\2713"; position:absolute; left:5px; top:6px; color:#fff; font-weight:700; font-size:14px; }
+  .narr { background:#fff8e6; border:1px solid #ffe2a3; border-radius:12px; padding:12px 14px; font-size:15px; min-height:52px; margin-bottom:14px; }
+  .outcome { font-size:18px; font-weight:700; }
+  /* timeline */
+  .tl { display:flex; flex-direction:column; gap:8px; }
+  .tli { display:grid; grid-template-columns:130px 1fr; gap:14px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 14px; }
+  .tli.nist { border-left:5px solid #3730a3; } .tli.mas { border-left:5px solid var(--amber); }
+  .tli b { color:var(--navy); }
+  table { border-collapse:collapse; width:100%; font-size:15px; background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid #eef1f6; vertical-align:top; }
+  th { background:#f1f4f8; color:var(--navy); }
+  .who .card h3 { font-size:19px; }
+  .note { font-size:14px; color:var(--mute); }
+  footer { padding:36px 0; color:var(--mute); font-size:14px; }
+  a { color:#2e86ab; }
+</style>
+</head>
+<body>
+<nav class="back"><a href="../">&larr; All Quantum Computing projects</a></nav>
+<header>
+  <div class="wrap">
+    <h1>PQC Migration Agent</h1>
+    <p class="lead">Finds the encryption that quantum computers will break, and ships tested, hybrid post-quantum fixes as pull requests your engineers review.</p>
+    <p>RSA, elliptic-curve and Diffie-Hellman cryptography protect logins, payments, tokens and network traffic today. NIST has now set the dates when they stop being acceptable, and Singapore's MAS has proposed deadlines for financial institutions. This agent does the slow part of the migration: it finds every use, ranks it, maps it to those deadlines, and drafts a verified fix.</p>
+    <div class="pills">
+      <span class="pill">Working prototype</span><span class="pill">Python + JavaScript/TypeScript</span>
+      <span class="pill">NIST IR 8547 and MAS mapped</span><span class="pill">Never merges on its own</span><span class="pill">Runs locally, no cloud spend</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h2>The problem, in plain words</h2>
+    <p class="sub">A large enough quantum computer can break today's public-key encryption. Nobody knows exactly when it will arrive, but the danger has already started.</p>
+    <div class="grid3">
+      <div class="card"><h3>Record now, decrypt later</h3><p>Attackers can store encrypted traffic today and read it once the computer exists. Bank records, health data and contracts stay sensitive for decades.</p></div>
+      <div class="card"><h3>It hides everywhere</h3><p>Vulnerable algorithms sit in libraries, token settings, server configurations and names typed into the code years ago. The inventory is usually the hardest part.</p></div>
+      <div class="card"><h3>Fixing it is risky</h3><p>A wrong change breaks logins or payments. Teams need changes that keep working, with proof, and a person who decides when they go live.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <p class="sub">One tool, run on a repository on a laptop or in a build pipeline. Six steps, from finding the problems to a draft pull request.</p>
+    <div class="pipe">
+      <div class="step"><div class="n">1</div><h3>Scan</h3><p>Reads Python and JavaScript/TypeScript code and finds crypto libraries, key sizes, TLS settings, token algorithms and hard-coded names.</p></div>
+      <div class="step"><div class="n">2</div><h3>Inventory</h3><p>Writes a standard cryptographic bill of materials (CycloneDX 1.6) and scores each finding from 0 to 100.</p></div>
+      <div class="step"><div class="n">3</div><h3>Map</h3><p>Ties each finding to the NIST IR 8547 timeline and the MAS deadline that applies to you.</p></div>
+      <div class="step"><div class="n">4</div><h3>Draft</h3><p>An AI drafts the fix, combining a classical and a post-quantum algorithm so either one alone keeps the data safe.</p></div>
+      <div class="step"><div class="n">5</div><h3>Verify</h3><p>Runs your tests plus new round-trip checks and a live TLS handshake. Any failure and the change is undone.</p></div>
+      <div class="step"><div class="n">6</div><h3>Draft PR</h3><p>Opens a draft pull request with the full test log. A person reviews and merges.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="demo-sec">
+  <div class="wrap">
+    <h2>Demo: follow one finding through the agent</h2>
+    <p class="sub">Pick a problem from the sample payments app, then press <b>Run agent</b>. Every score, deadline and check below is taken from a real run on that app.</p>
+    <div class="demo">
+      <div id="examples"></div>
+      <div>
+        <div class="controls">
+          <button class="btn primary" id="run">Run agent &#9654;</button>
+          <button class="btn" id="next">Next step</button>
+          <button class="btn" id="reset">Reset</button>
+          <span class="note" id="stepname"></span>
+        </div>
+        <div class="stage" id="stage"></div>
+        <div class="narr" id="narr">Choose an example on the left.</div>
+        <div class="panel" id="p1"><h4>1 &middot; Found</h4><div id="found"></div></div>
+        <div class="panel" id="p2"><h4>2 &middot; Risk score</h4><div class="row"><span class="score" id="score"></span><div class="bar"><i id="barfill"></i></div><span class="tag" id="sev"></span></div></div>
+        <div class="panel" id="p3"><h4>3 &middot; Deadlines</h4><div id="deadl"></div></div>
+        <div class="panel" id="p4"><h4>4 &middot; Drafted change</h4><div class="ba"><div class="before"><b>Before</b><span id="before"></span></div><div class="after"><b>After</b><span id="after"></span></div></div></div>
+        <div class="panel" id="p5"><h4>5 &middot; Checks</h4><ul class="checks" id="checks"></ul></div>
+        <div class="panel" id="p6"><h4>6 &middot; Outcome</h4><div class="outcome" id="outcome"></div><div class="note" id="outnote"></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2>Watch a full run</h2>
+    <p class="sub">The whole sample app, end to end: 44 planted problems found, 7 files migrated and verified, 3 handed to a person, and 1 change undone because no check could prove it.</p>
+    <img class="shot" src="img/demo.gif" alt="Animated walkthrough of a full agent run: scan, risk score, drafted fix, checks, hybrid TLS handshake, draft pull request">
+    <p class="cap">Six scenes from the recorded run on the sample app. The animation loops.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>What the report looks like</h2>
+    <p class="sub">Each scan produces a report for security and compliance teams and a machine-readable inventory for tools. Below is the report from the sample app, with the migration run on top.</p>
+    <img class="shot" src="img/report-overview.png" alt="Post-quantum readiness report: summary cards, the migration run table, and the NIST and MAS deadline timeline">
+    <p class="cap">The headline shows 45 findings: the 44 planted problems plus one key made by the app's own test setup, which the scanner reports at low risk. The table shows which files were migrated, what proved each change, and why the others were left for a person.</p>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2>The deadlines it maps to</h2>
+    <p class="sub">NIST names the replacement algorithms; MAS sets the dates for Singapore's financial sector. The report shows both for every finding.</p>
+    <div class="tl">
+      <div class="tli mas"><b>30 Jun 2027</b><span>MAS (proposed): CII owners, systemically important banks and NETS submit a migration plan</span></div>
+      <div class="tli mas"><b>31 Dec 2027</b><span>MAS (proposed): every financial institution has a migration plan</span></div>
+      <div class="tli mas"><b>31 Dec 2029</b><span>MAS (proposed): CII owners finish migrating critical infrastructure systems</span></div>
+      <div class="tli mas"><b>31 Dec 2030</b><span>MAS (proposed): critical systems migrated</span></div>
+      <div class="tli nist"><b>After 2030</b><span>NIST IR 8547: RSA, ECDSA, EdDSA and Diffie-Hellman deprecated, at every key size</span></div>
+      <div class="tli mas"><b>31 Dec 2034</b><span>MAS (proposed): all remaining systems migrated</span></div>
+      <div class="tli nist"><b>After 2035</b><span>NIST IR 8547: these algorithms disallowed</span></div>
+    </div>
+    <p class="note" style="margin-top:14px">NIST IR 8547 was finalised on 27 Oct 2026. The MAS dates come from Consultation Paper P019-2026 (6 Nov 2026), which is a proposal: the consultation closed on 23 Nov 2026 and the final circular may change them.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>How well it works</h2>
+    <p class="sub">Measured on two kinds of code: a sample app with problems planted on purpose, and five real open-source projects.</p>
+    <div class="grid3">
+      <div class="card"><div class="big g">44 / 44</div><div class="lbl">planted problems found in the sample app</div></div>
+      <div class="card"><div class="big g">0</div><div class="lbl">false alarms on 24 lines built to fool it, such as a counter named after RSA</div></div>
+      <div class="card"><div class="big">504</div><div class="lbl">findings in five real crypto projects: pyjwt, python-jose, paramiko, node-jsonwebtoken and panva/jose</div></div>
+      <div class="card"><div class="big g">47 / 50</div><div class="lbl">randomly sampled real findings that were correct on a hand check (94%)</div></div>
+      <div class="card"><div class="big">44 to 18</div><div class="lbl">findings left in the sample app after the agent's verified changes</div></div>
+      <div class="card"><div class="big g">X25519 + ML-KEM-768</div><div class="lbl">negotiated in live TLS 1.3 handshakes on both the Python and the Node.js servers</div></div>
+    </div>
+    <p class="note" style="margin-top:16px">The same person wrote the sample app and the scanner, so the perfect sample score shows that the rules work as designed. The real-project hand check is the better guide to everyday accuracy. Its 3 false alarms came from RSA names in a list of <i>disabled</i> algorithms, and an algorithm name quoted inside an error message.</p>
+  </div>
+</section>
+
+<section class="alt who">
+  <div class="wrap">
+    <h2>Who it is for, and why it is useful</h2>
+    <p class="sub">Built first for regulated firms that must show regulators a cryptographic inventory and a migration plan.</p>
+    <div class="grid2">
+      <div class="card"><h3>CISOs and technology-risk teams</h3><p>Get the inventory MAS asks for, ranked by risk and tied to dates, without months of manual review. The report and bill of materials serve as evidence for the board-approved plan.</p></div>
+      <div class="card"><h3>Platform and application engineers</h3><p>Get drafted, tested changes instead of a list of problems. Each pull request says what changed, how it was checked, and what still needs a person.</p></div>
+      <div class="card"><h3>Auditors and compliance officers</h3><p>See every finding linked to the NIST table and the MAS deadline it falls under, plus the full test log behind each change.</p></div>
+      <div class="card"><h3>Consultancies and integrators</h3><p>Run the same scan across many client repositories and deliver comparable readiness reports quickly.</p></div>
+    </div>
+    <h3 style="margin-top:34px">Why it is safe to let it near production code</h3>
+    <div class="grid3" style="margin-top:12px">
+      <div class="card"><h3>Hybrid, never all-in</h3><p>Every fix pairs a classical algorithm with a post-quantum one. Data stays safe if either one holds.</p></div>
+      <div class="card"><h3>Proof before it keeps a change</h3><p>The checks are written by the tool, not by the AI, so the AI cannot grade its own work. A failed check means the change is undone.</p></div>
+      <div class="card"><h3>A person decides</h3><p>The agent works on its own branch and opens draft pull requests only, each with its test log. It has no ability to merge.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Where it stands today</h2>
+    <table>
+      <tr><th>Works now</th><th>Not yet</th></tr>
+      <tr><td>Python and JavaScript/TypeScript code; libraries, key sizes, TLS, token algorithms, hard-coded names</td><td>Java, Go, C#, certificates, key stores, hardware security modules, server configuration files</td></tr>
+      <tr><td>Verified migrations for encryption, key exchange, signatures, login tokens and TLS servers</td><td>JavaScript key and token code: the Node.js version tested has no post-quantum key or signature functions</td></tr>
+      <tr><td>An offline AI stand-in that makes runs repeatable</td><td>Cloud and local AI models are connected but have not been measured on real code</td></tr>
+      <tr><td>Draft pull requests saved locally, or opened on GitHub</td><td>Rollout of new key formats for data that is already stored (flagged in every pull request)</td></tr>
+    </table>
+    <p class="note" style="margin-top:14px">This is a prototype. The post-quantum building blocks come from a widely used open-source cryptography library, but the prototype itself has not had an independent security review. Nothing here is legal or compliance advice.</p>
+  </div>
+</section>
+
+<footer><div class="wrap">PQC Migration Agent &middot; prototype, December 2026 &middot; <a href="../">More Quantum Computing projects</a></div></footer>
+
+<script>
+const EX = [
+  { id:"vault", title:"Card-token vault", tag:"RSA-OAEP encryption",
+    found:"The vault locks card tokens with an RSA public key (RSA-OAEP), using a 3072-bit key made in the same service.",
+    score:81, sev:"high",
+    why:"Encryption ranks high: anything recorded today can be read once a large quantum computer exists.",
+    nist:"NIST IR 8547, Table 4 (RSA key establishment): deprecated after 2030, disallowed after 2035.",
+    mas:"MAS (proposed), critical system: plan by 31 Dec 2027, migrated by 31 Dec 2030.",
+    before:"Card tokens locked with RSA alone.",
+    after:"Locked with X25519 and ML-KEM-768 together, then AES-256. Same functions, same callers.",
+    checks:["The app's existing tests still pass","Lock, then unlock, returns the original token","A tampered locked token is rejected","The post-quantum part is present in every locked token"],
+    outcome:"Migrated and verified", ok:true, note:"Included in the draft pull request with its test log." },
+  { id:"sign", title:"Settlement-file signing", tag:"ECDSA signatures",
+    found:"Files sent to partner banks are signed with ECDSA on the P-256 curve.",
+    score:63, sev:"medium",
+    why:"Signatures can be forged once a quantum computer exists, but past traffic is not exposed the way encryption is.",
+    nist:"NIST IR 8547, Table 2 (ECDSA): deprecated after 2030, disallowed after 2035.",
+    mas:"MAS (proposed), critical system: plan by 31 Dec 2027, migrated by 31 Dec 2030.",
+    before:"One ECDSA signature per file.",
+    after:"ECDSA and ML-DSA-65 both sign. A file is accepted only if both signatures check out.",
+    checks:["The app's existing tests still pass","A signed file verifies","A file changed after signing fails","The post-quantum signature is present"],
+    outcome:"Migrated and verified", ok:true, note:"Partners must be able to check the new dual signature before rollout; the pull request checklist says so." },
+  { id:"jwt", title:"Customer login tokens", tag:"JWT signed with RS256",
+    found:"Customer access tokens are signed with RS256 (RSA), and partner tokens with ES256 (elliptic curve).",
+    score:63, sev:"medium",
+    why:"A forged login token would let an attacker act as any customer.",
+    nist:"NIST IR 8547, Table 2 (RSA and ECDSA signatures): deprecated after 2030, disallowed after 2035.",
+    mas:"MAS (proposed), critical system: plan by 31 Dec 2027, migrated by 31 Dec 2030.",
+    before:"Tokens carry one RSA or one elliptic-curve signature.",
+    after:"Tokens carry the dual ECDSA + ML-DSA-65 signature and refuse any other algorithm.",
+    checks:["The app's existing tests still pass","An issued token is read back correctly","A tampered token is rejected","A token checked with the wrong key is rejected"],
+    outcome:"Migrated and verified", ok:true, note:"Services that check tokens should be upgraded before the ones that issue them." },
+  { id:"tls", title:"Card-network gateway", tag:"TLS 1.1 and weak ciphers",
+    found:"The gateway still accepts TLS 1.1 and an old cipher list that includes static RSA and triple DES.",
+    score:86, sev:"critical",
+    why:"Network traffic is the classic record-now, decrypt-later target. Old TLS versions also cannot carry post-quantum key exchange at all.",
+    nist:"Blocks the migration now. The key exchange underneath is deprecated after 2030 and disallowed after 2035 (Table 4).",
+    mas:"MAS (proposed), critical system: plan by 31 Dec 2027, migrated by 31 Dec 2030.",
+    before:"TLS 1.1 and up, old cipher list.",
+    after:"TLS 1.3 only, offering X25519 + ML-KEM-768 hybrid key exchange.",
+    checks:["The app's existing tests still pass","A live TLS 1.3 connection is made on this machine","The connection negotiates X25519 + ML-KEM-768","An old TLS 1.2 client is refused"],
+    outcome:"Migrated and verified", ok:true, note:"Every client of the gateway must support TLS 1.3; the pull request asks the reviewer to confirm." },
+  { id:"legacy", title:"Legacy partner batch files", tag:"1024-bit Diffie-Hellman",
+    found:"An old integration uses 1024-bit Diffie-Hellman, 1024-bit DSA, Ed25519, TLS 1.0, and an RSA signature whose key is passed in from elsewhere.",
+    score:90, sev:"critical",
+    why:"1024-bit keys are already below NIST's minimum strength, even before quantum computers.",
+    nist:"Not approved today: below the 112-bit strength that NIST IR 8547's tables cover.",
+    mas:"MAS (proposed), critical system: plan by 31 Dec 2027, migrated by 31 Dec 2030.",
+    before:"Mixed old algorithms; some keys come from callers.",
+    after:"No automatic change. Swapping algorithms here could break callers the agent cannot see.",
+    checks:["Agent looks for key creation it can follow through the module: none found","Change not attempted","Each of the 5 findings listed for a person, with the reason"],
+    outcome:"Flagged for a person", ok:false, note:"The agent stays conservative: it changes only code whose keys it can follow from start to end." },
+  { id:"trap", title:"Analytics report", tag:"False-alarm trap",
+    found:"A counter named rsa_count, a log line saying \u201cMigrating RSA keys\u201d, a label reading \u201cECDH (legacy)\u201d, and modern TLS 1.3 settings.",
+    score:0, sev:"none",
+    why:"None of these lines uses vulnerable encryption. A text search would flag them; the scanner reads what the code does.",
+    nist:"Nothing to map.", mas:"Nothing to map.",
+    before:"Unchanged.", after:"Unchanged.",
+    checks:["The scanner ignores names, comments, log messages and labels","No finding raised for any of the 24 trap lines in the sample app"],
+    outcome:"No finding: correct", ok:true, note:"Fewer false alarms means engineers trust the report." },
+];
+const STEPS = ["Found","Risk score","Deadlines","Drafted change","Checks","Outcome"];
+const NARR = [
+  "The scanner reads the code and finds where the vulnerable algorithm is really used.",
+  "Each finding gets a risk score from 0 to 100. Encryption and network traffic score highest.",
+  "The finding is tied to the NIST timeline and the MAS deadline for your type of firm.",
+  "The AI drafts a change that keeps the same functions, so the rest of the app keeps working.",
+  "The tool runs its own checks. If any fails, the change is undone.",
+  "Kept changes go into a draft pull request with the full test log. A person merges.",
+];
+let cur = EX[0], step = 0, timer = null;
+const $ = (id) => document.getElementById(id);
+function renderExamples(){
+  $("examples").innerHTML = EX.map(e => `<button class="ex ${e.id===cur.id?'on':''}" data-id="${e.id}"><b>${e.title}</b><span>${e.tag}</span></button>`).join("");
+  document.querySelectorAll(".ex").forEach(b => b.onclick = () => { cur = EX.find(e => e.id === b.dataset.id); reset(); renderExamples(); });
+}
+function sevClass(s){ return s==="critical"?"t-crit":s==="high"?"t-high":s==="medium"?"t-med":"t-ok"; }
+function fill(){
+  $("found").textContent = cur.found;
+  $("score").textContent = cur.score ? cur.score + " / 100" : "No risk";
+  $("score").style.color = cur.score>=85?"#b01a2f":cur.score>=65?"#b45309":cur.score?"#854d0e":"#0f7a55";
+  $("sev").textContent = cur.sev === "none" ? "no finding" : cur.sev; $("sev").className = "tag " + sevClass(cur.sev);
+  $("barfill").style.background = cur.score>=85?"#d7263d":cur.score>=65?"#f18f01":"#eab308";
+  $("deadl").innerHTML = `<div>${cur.nist}</div><div style="margin-top:6px">${cur.mas}</div><div class="note" style="margin-top:6px">${cur.why}</div>`;
+  $("before").textContent = cur.before; $("after").textContent = cur.after;
+  $("checks").innerHTML = cur.checks.map(c => `<li>${c}</li>`).join("");
+  $("outcome").innerHTML = `<span class="tag ${cur.ok?'t-ok':'t-man'}" style="font-size:16px">${cur.outcome}</span>`;
+  $("outnote").textContent = cur.note;
+}
+function show(n){
+  for (let i=1;i<=6;i++) $("p"+i).classList.toggle("show", i<=n);
+  document.querySelectorAll(".sdot").forEach((d,i) => d.classList.toggle("on", i<n));
+  $("narr").textContent = n ? NARR[n-1] : "Press Run agent, or step through with Next step.";
+  $("stepname").textContent = n ? `Step ${n} of 6: ${STEPS[n-1]}` : "";
+  $("barfill").style.width = n>=2 ? cur.score + "%" : "0";
+  if (n>=5) { const lis = document.querySelectorAll("#checks li"); lis.forEach((li,i) => setTimeout(() => li.classList.add("show"), n===5 ? 350*i : 0)); }
+  $("next").disabled = n>=6;
+}
+function next(){ if (step<6) { step++; show(step); } if (step>=6) stop(); }
+function stop(){ clearInterval(timer); timer=null; $("run").disabled=false; }
+function run(){ reset(); $("run").disabled=true; next(); timer = setInterval(next, 2300); }
+function reset(){ stop(); step=0; fill(); show(0); document.querySelectorAll("#checks li").forEach(li => li.classList.remove("show")); }
+$("stage").innerHTML = STEPS.map(() => '<div class="sdot"></div>').join("");
+$("run").onclick = run; $("next").onclick = () => { stop(); next(); }; $("reset").onclick = reset;
+renderExamples(); reset();
+if (location.hash === "#run") { document.getElementById("demo-sec").scrollIntoView(); run(); }
+</script>
+</body>
+</html>
